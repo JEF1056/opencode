@@ -1684,6 +1684,7 @@ export type SessionForked = {
     sessionID: SessionID
     parentID: SessionID
     boundary: SessionForkBoundary
+    side?: boolean
     instructions?: { [x: InstructionKey]: InstructionHash }
     instructionEntries?: InstructionEntrySnapshot
   }
@@ -2889,7 +2890,7 @@ export type ModelInfo = {
 export type SessionInfo = {
   id: SessionID
   parentID?: SessionID
-  fork?: { sessionID: SessionID; boundary: SessionForkBoundary }
+  fork?: { sessionID: SessionID; boundary: SessionForkBoundary; side?: boolean }
   projectID: ProjectID
   agent?: AgentID
   model?: ModelRef
@@ -3176,6 +3177,7 @@ export type ConfigEntry =
           mcp_apps?: boolean
           no_project?: boolean
           sidebar_multi_select?: boolean
+          side_threads?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string }; duration?: number }
@@ -4570,6 +4572,7 @@ export type ExperimentalSessionImportInput = {
       readonly boundary:
         | { readonly type: "before"; readonly messageID: string }
         | { readonly type: "through"; readonly messageID: string }
+      readonly side?: boolean
     }
     readonly projectID: string
     readonly agent?: string
@@ -4622,6 +4625,14 @@ export type ExperimentalSessionImportOutput = { data: SessionInfo }["data"]
 export type ExperimentalSessionExportInput = { readonly sessionID: string; readonly sanitize?: boolean | undefined }
 
 export type ExperimentalSessionExportOutput = { data: SessionTransferData }["data"]
+
+export type ExperimentalSessionSideCreateInput = { readonly sessionID: string; readonly question: string }
+
+export type ExperimentalSessionSideCreateOutput = { data: SessionInfo }["data"]
+
+export type ExperimentalSessionSideListInput = { readonly sessionID: string }
+
+export type ExperimentalSessionSideListOutput = { data: Array<SessionInfo> }["data"]
 
 export type ExperimentalSessionSkillInput = {
   readonly sessionID: string

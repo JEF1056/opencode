@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "84cdee43-fdf1-4e5d-a919-5e126244029f",
-  "prevIds": ["6814a1c8-6a05-4747-aee2-8518bfc79597"],
+  "id": "9b347d42-0ad0-4258-9e38-f700bac15164",
+  "prevIds": ["fa2b5922-2420-455d-9238-8bcf52b11b2a"],
   "ddl": [
     {
       "name": "account_state",
@@ -2403,6 +2403,16 @@
       "default": null,
       "generated": null,
       "name": "fork_boundary",
+      "entityType": "columns",
+      "table": "session_v2"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "fork_side",
       "entityType": "columns",
       "table": "session_v2"
     },

@@ -161,7 +161,7 @@ export function DialogSessionList() {
     const exactID = parseSessionID(query)
     const result = new Map(
       sessions()
-        .filter((session) => !session.parentID || session.id === exactID)
+        .filter((session) => (!session.parentID && !session.fork?.side) || session.id === exactID)
         .map((session) => [session.id, session]),
     )
     if (sessionTabs.enabled()) return result
@@ -171,7 +171,7 @@ export function DialogSessionList() {
     for (const id of local.session.pinned()) {
       if (result.has(id)) continue
       const session = data.session.get(id)
-      if (!session || session.parentID || session.time.archived !== undefined) continue
+      if (!session || session.parentID || session.fork?.side || session.time.archived !== undefined) continue
       if (search && !matches(session, search)) continue
       result.set(id, session)
     }
