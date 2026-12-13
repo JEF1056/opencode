@@ -629,7 +629,7 @@ pub fn models_version(app: &App) -> u64 {
 fn model_version_with_key(app: &App, provider: &str, model: &str, key: &str) -> u64 {
     let p = &app.composer_ext.pickers.catalog;
     hash_of((
-        p.models.find_first_ref(provider, model).map(|m| &m.name),
+        p.models.find_first_ref(provider, model).map(|m| (&m.name, m.variants.as_slice())),
         p.providers.get(provider),
         p.limits.get(key),
         p.paid.contains(key),
@@ -656,7 +656,7 @@ impl models_binding::Service for ModelsHost {
             let has_provider = p.models.has_provider(&provider_id);
             let srv = server_id_str(crate::servers::runtime::active(app));
             // Each server has its own catalog.
-            with_stack_key_parts(
+with_stack_key_parts(
                 &["model:", srv, ":", provider_id.as_str(), ":", model_id.as_str()],
                 |slot| {
                     let key = &slot["model:".len() + srv.len() + 1..];
@@ -669,6 +669,9 @@ impl models_binding::Service for ModelsHost {
                         Ok(spec::ModelInfo {
                             provider_name,
                             model_name: listed.map(|m| m.name.to_string()),
+                            variants: listed.map(|m| {
+                                m.variants.as_slice().iter().filter(|v| !opencode_kit::model::is_default_effort(v)).cloned().collect()
+                            }),
                             context_limit: p.limits.get(key).map(|&l| l as i64),
                             output_limit: None,
                             paid: Some(p.paid.contains(key)),
