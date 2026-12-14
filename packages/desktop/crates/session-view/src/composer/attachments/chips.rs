@@ -1,6 +1,5 @@
 //! Composer attachment chip strip, cards, progress ring, and file type labels.
 
-use opencode_ui::virtual_key::with_prefixed_key;
 use rune::{El, Live, ScrollPos, SurfaceFit, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -120,10 +119,10 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
         reset_fades();
         return None;
     }
-    let active_att = s.active_attachment();
-    let alt_held = s.alt_held();
-    let att_epoch = s.attachment_epoch();
-    let queue_card = |card: El, file: &str| match s.queue_card_key(file) {
+    let active_att = s.composer_active_attachment();
+    let alt_held = s.composer_alt_held();
+    let att_epoch = s.working_state().fades.attachment_epoch();
+    let queue_card = |card: El, file: &str| match s.composer_queue_card_key(file) {
         Some(key) => card.matched(key),
         None => card,
     };
@@ -155,7 +154,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
                     s.with_alt_mention(thumb, true, &att_key, store.retain_pin(f))
                 } else {
                     let held = el().key("held").size(THUMB.0, THUMB.1);
-                    s.open_image(thumb, held, Strip::new(format!("composer:{id}"), std::sync::Arc::from([f.clone()]), 0), img)
+                    opens(s, thumb, held, Strip::new(format!("composer:{id}"), std::sync::Arc::from([f.clone()]), 0), img, None)
                 };
                 (THUMB.0, thumb_flight(att_epoch, &id).child(inner))
             }
@@ -166,27 +165,24 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
                 (160.0, s.with_alt_mention(face, alt_held, &att_key, None))
             }
         };
-        let remove = s.remove_btn(p, &f.name, w, ops::RemoveKind::Attachment(id.clone()));
+        let gone = id.clone();
+        let remove = remove_button(p, &f.name, w, move |s: &mut S| s.composer_remove_attachment(&gone));
         r = r.child(attachment_chip(format!("chip-{id}"), active, active_att.is_some() && !active, chip_fade, focus_ring, body, remove));
     }
     for f in paths {
+        let gone = f.path.clone();
         let att_key = opencode_kit::prompt::path_attachment_key(&f.path);
         let active = active_att.as_deref() == Some(att_key.as_str());
-        let remove = s.remove_btn(p, &f.name, 160.0, ops::RemoveKind::Path(f.path.clone()));
+        let remove = remove_button(p, &f.name, 160.0, move |s: &mut S| s.composer_remove_path_attachment(&gone));
         // Official wraps composer file cards in `<Tooltip value={file.path} placement="top">` (`editor.tsx:848`).
         let body = s.with_alt_mention(queue_card(path_card(p, f), &att_key).help(f.path.clone()).help_above(), alt_held, &att_key, None);
         r = r.child(attachment_chip(format!("path-{}", f.path), active, active_att.is_some() && !active, chip_fade, focus_ring, body, remove));
     }
     // An upload's card and its cancel (`editor.tsx:880-899`).
     for (id, name, percent) in uploading {
-        let cancel = s.remove_btn(p, "", 160.0, ops::RemoveKind::Upload(id.clone()));
-        let trimmed = name.trim();
-        let cancel = if trimmed.is_empty() {
-            cancel.label_static(opencode_i18n::t!("ui.promptInput.cancelUpload"))
-        } else {
-            cancel.label(opencode_i18n::t!("prompt.toast.uploading.cancelFile", filename = trimmed))
-        };
-        r = r.child(with_prefixed_key("uploading-", &id, |k| el().key(k)).hover_group_focus().child(upload_card(p, &name, percent)).child(cancel));
+        let gone = id.clone();
+        let cancel = remove_button(p, &name, 160.0, move |s: &mut S| s.composer_cancel_upload(&gone)).label_static(opencode_i18n::t!("ui.promptInput.cancelUpload"));
+        r = r.child(el().key(format!("uploading-{id}")).hover_group_focus().hover_motion(crate::style::INSTANT, crate::style::INSTANT).child(upload_card(p, &name, percent)).child(cancel));
     }
     // One row that scrolls sideways with no bar (`editor.tsx:758-910`), and a 24 pt bg-base
     // fade on each side that shows while chips hide under it (`attachments.css`).
@@ -241,19 +237,15 @@ thread_local! {
 /// The round button on a chip's corner that shows on hover, for a chip `w` wide.
 pub fn remove_button<S: 'static>(
     p: &Pal,
-    name: &str,
+    _name: &str,
     w: f32,
     on: impl Fn(&mut S) + 'static,
 ) -> El {
-    let base = opencode_i18n::t!("ui.promptInput.removeAttachment");
-    let trimmed = name.trim();
-    let btn = el().key("remove").role("button");
-    let btn = if trimmed.is_empty() {
-        btn.label_static(base)
-    } else {
-        btn.label(format!("{base}: {trimmed}"))
-    };
-    btn.absolute(w - 12.0, -4.0)
+    el()
+        .key("remove")
+        .role("button")
+        .label_static(opencode_i18n::t!("ui.promptInput.removeAttachment"))
+        .absolute(w - 12.0, -4.0)
         .size(16.0, 16.0)
         .radius(8.0)
         .center()
@@ -302,7 +294,8 @@ fn attachment_chip(
         .radius(6.0)
         .opacity(if dimmed { 0.55 } else { 1.0 })
         .opacity_motion(chip_fade)
-        .hover_group_focus();
+        .hover_group_focus()
+        .hover_motion(crate::style::INSTANT, crate::style::INSTANT);
     if active {
         chip = chip.box_shadow(focus_ring);
     }

@@ -567,92 +567,32 @@ fn build_permission_details(
     (title, lines, said)
 }
 
-mod face_ops {
-    use std::rc::Rc;
-
-    use opencode_kit::model::{AutomationTrigger, Pending};
-    use rune::{El, Tx};
-    use rune_knobs::Knobs;
-
-    use super::decide;
-    use crate::TimelineHost;
-    use crate::dock::{BoundRequest, Dock, DockHost, ops};
-    use crate::palette::Pal;
-
-    pub(super) trait PermFaceOps: 'static {
-        fn active(&self) -> Option<(Pending, usize)>;
-        fn origin(&self, session: &str) -> Option<String>;
-        fn schedule(&self, trigger: &AutomationTrigger) -> String;
-        fn pane_h(&self) -> Option<f32>;
-        fn build_scroller(&self, p: &Pal, key: &str, vp: El, list: El) -> El;
-        fn knobs(&self) -> &Knobs;
-        fn busy(&self, id: &str) -> bool;
-        fn capture_bound(&self, id: &str, session: &str) -> Rc<BoundRequest>;
-        fn dock(&self) -> &Dock;
-        fn wire_answer(&self, b: El, bound: Rc<BoundRequest>, decision: &'static str) -> El;
-        fn wire_details(&self, b: El, bound: Rc<BoundRequest>) -> El;
-        fn permission_menu(&self, id: &str, arrow: El) -> El;
-    }
-
-    const _: Option<&dyn PermFaceOps> = None;
-
-    impl<S: DockHost> PermFaceOps for S {
-        fn active(&self) -> Option<(Pending, usize)> { ops::perm_active(self) }
-        fn origin(&self, session: &str) -> Option<String> { ops::perm_origin(self, session) }
-        fn schedule(&self, trigger: &AutomationTrigger) -> String {
-            <S as DockHost>::dock_automation_schedule(self, trigger)
-        }
-        fn pane_h(&self) -> Option<f32> { <S as DockHost>::dock_pane_h(self) }
-        fn build_scroller(&self, p: &Pal, key: &str, vp: El, list: El) -> El {
-            crate::scroller::scroller(key).always_visible().build::<S>(p, vp, list)
-        }
-        fn knobs(&self) -> &Knobs { <S as TimelineHost>::knobs(self) }
-        fn busy(&self, id: &str) -> bool { <S as DockHost>::dock_busy(self, id) }
-        fn capture_bound(&self, id: &str, session: &str) -> Rc<BoundRequest> {
-            ops::bound_capture(self, id, session)
-        }
-        fn dock(&self) -> &Dock { <S as DockHost>::dock(self) }
-        fn wire_answer(&self, b: El, bound: Rc<BoundRequest>, decision: &'static str) -> El {
-            b.on_press(move |s: &mut S, tx: &mut Tx| {
-                if ops::perm_matches_bound(s, &bound) {
-                    decide(s, &bound.id, decision, tx);
-                }
-            })
-        }
-        fn wire_details(&self, b: El, bound: Rc<BoundRequest>) -> El {
-            b.on_press(move |s: &mut S, tx: &mut Tx| {
-                if ops::perm_matches_bound(s, &bound) {
-                    super::step(&mut s.dock_mut().permission, super::QueueEvent::ToggleDetails);
-                    tx.animated();
-                }
-            })
-        }
-        fn permission_menu(&self, id: &str, arrow: El) -> El {
-            <S as DockHost>::dock_permission_menu(self, id, arrow)
-        }
-    }
+/// A nonempty `save` list in `packages/schema/src/permission.ts` offers a persistent choice.
+/// Rune groups the approvals into a split button under the scrolling details so a long script
+/// never pushes the controls away from the composer's bottom edge.
+pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
+    let (request, total) = ops::perm_active(s)?;
+    let origin = origin(s, request.session());
+    card(s, p, request, total, origin)
 }
 
-#[inline(never)]
-fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
-    let (
-        Pending::Permission {
-            id,
-            session,
-            action,
-            resources,
-            message,
-            input,
-            can_save,
-            automation,
-            ..
-        },
-        total,
-    ) = s.active()?
+/// Render the same approval dock for a session displayed alongside the active page.
+pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin: Option<String>) -> Option<Vec<El>> {
+    let Pending::Permission {
+        id,
+        session,
+        action,
+        resources,
+        message,
+        input,
+        can_save,
+        automation,
+        ..
+    } = request
     else {
         return None;
     };
-    let who = s.origin(&session);
+    let who = origin;
     let schedule = automation
         .as_ref()
         .and_then(|job| job.trigger.as_ref())
@@ -736,10 +676,4 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
     Some(vec![card])
 }
 
-/// A nonempty `save` list in `packages/schema/src/permission.ts` offers a persistent choice.
-/// Rune groups the approvals into a split button under the scrolling details so a long script
-/// never pushes the controls away from the composer's bottom edge.
-#[inline]
-pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
-    face_inner(s, p)
-}
+

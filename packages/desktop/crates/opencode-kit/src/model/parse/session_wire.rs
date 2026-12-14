@@ -198,6 +198,7 @@ map_visitor!('de, WireCursor, WireCursor(None), |map| {
 });
 
 struct SessionFields {
+    fork: bool,
     id: SharedStr,
     parent: OptParentId,
     project: OptInternedStr,
@@ -217,6 +218,7 @@ struct SessionFields {
 impl Default for SessionFields {
     fn default() -> Self {
         Self {
+            fork: false,
             id: SharedStr::default(),
             parent: OptParentId::NONE,
             project: OptInternedStr::EMPTY,
@@ -283,6 +285,7 @@ impl SessionFields {
                 self.revert = map.next_value::<WireRevert>()?.0;
             }
             "fork" => {
+                self.fork = true;
                 self.fork_source = map.next_value::<WireFork>()?.0;
             }
             "metadata" => {
@@ -296,6 +299,11 @@ impl SessionFields {
             }
         }
         Ok(())
+    }
+
+    fn into_lookup(self) -> (SessionInfo, bool) {
+        let fork = self.fork;
+        (self.finish(), fork)
     }
 
     fn finish(self) -> SessionInfo {
@@ -372,7 +380,7 @@ impl<'de> Visitor<'de> for SessionPageVisitor {
     }
 }
 
-struct OptWireSession(Option<SessionInfo>);
+struct OptWireSession(Option<(SessionInfo, bool)>);
 
 impl<'de> de::Deserialize<'de> for OptWireSession {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -388,7 +396,7 @@ impl<'de> de::Deserialize<'de> for OptWireSession {
                 while let Some(k) = map.next_key::<KeyStr<'de>>()? {
                     fields.read_field(&k, &mut map)?;
                 }
-                Ok(OptWireSession(Some(fields.finish())))
+                Ok(OptWireSession(Some(fields.into_lookup())))
             }
         }
         d.deserialize_any(V)
@@ -398,7 +406,7 @@ impl<'de> de::Deserialize<'de> for OptWireSession {
 struct SingleSessionVisitor;
 
 impl<'de> Visitor<'de> for SingleSessionVisitor {
-    lenient_arms!(Option<SessionInfo>, None);
+    lenient_arms!(Option<(SessionInfo, bool)>, None);
 
     fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
         drain_seq(seq)?;
@@ -419,7 +427,7 @@ impl<'de> Visitor<'de> for SingleSessionVisitor {
                 fields.read_field(&k, &mut map)?;
             }
         }
-        Ok(if has_data { data_session } else { Some(fields.finish()) })
+        Ok(if has_data { data_session } else { Some(fields.into_lookup()) })
     }
 }
 
@@ -430,7 +438,7 @@ fn parse_sessions_page_str(text: &str) -> Result<(Vec<SessionInfo>, Option<Strin
     Ok(page)
 }
 
-fn parse_session_str(text: &str) -> Result<Option<SessionInfo>, serde_json::Error> {
+fn parse_session_str(text: &str) -> Result<Option<(SessionInfo, bool)>, serde_json::Error> {
     let mut de = serde_json::Deserializer::from_str(text);
     let session = de.deserialize_any(SingleSessionVisitor)?;
     de.end()?;
@@ -460,6 +468,11 @@ impl SessionInfo {
     /// Streams raw UTF-8 JSON bytes for a single session (`{"data":{...}}` or `{...}`) directly
     /// into `Option<SessionInfo>` without building intermediate `serde_json::Value` DOMs.
     pub fn parse_session_bytes(bytes: &[u8]) -> Result<Option<Self>, String> {
+        Ok(Self::parse_lookup(bytes)?.map(|(info, _)| info))
+    }
+
+    /// Only forks need a side-thread metadata lookup. Keep the hint local to this read.
+    pub(crate) fn parse_lookup(bytes: &[u8]) -> Result<Option<(Self, bool)>, String> {
         crate::json::parse_utf8_with(bytes, parse_session_str).map_err(|e| e.to_string())
     }
 }

@@ -13,17 +13,6 @@ use super::{
 use crate::palette::{Elevate as _, Pal};
 use crate::user_parts::composer_pill_style;
 
-fn prompt_enter_key_hint() -> rune::EnterKeyHint {
-    if opencode_ui::style::touch_controls() {
-        return rune::EnterKeyHint::Enter;
-    }
-    let enter = rune::KeyEvent { key: rune::Key::Enter, mods: rune::Mods::default() };
-    let submits = opencode_ui::keymap::Bind::PROMPT
-        .into_iter()
-        .any(|b| b != opencode_ui::keymap::Bind::Newline && b.keybind().matches(&enter));
-    if submits { rune::EnterKeyHint::Send } else { rune::EnterKeyHint::Enter }
-}
-
 /// The room a scroll bar takes from layout where a scroll box reserves it (`scrollbar.css`).
 const SCROLLBAR: f32 = 8.0;
 
@@ -84,14 +73,8 @@ fn submit_button_face(p: &Pal, stop: bool, shell: bool, live: bool) -> El {
     // Official `<Tooltip placement="top" inactive={!stopping && disabled}>` and
     // `tabIndex={mode === "normal" ? undefined : -1}` (`editor.tsx:1546-1569`).
     if live {
-        let mut b = if shell { b.tab_index(-1) } else { b }.help(label);
-        if !stop {
-            let keys = opencode_ui::keymap::Bind::Submit.keycaps();
-            if !keys.is_empty() {
-                b = b.help_keys(keys);
-            }
-        }
-        b.help_above()
+        let b = if shell { b.tab_index(-1) } else { b };
+        b.help(label).help_above()
     } else {
         b
     }
@@ -118,9 +101,9 @@ fn composer_box_shell(p: &Pal, spec: ComposerBoxSpec<'_>) -> El {
     };
     let box_el = col()
         .key(key)
-        // Named via zero-alloc `label_static` so ARIA and Windows UIA expose this as a Form landmark.
+        // Unnamed, as official's `<form>`: a name would cost the view an allocation each run,
+        // and the prompt inside names it as F6 lands.
         .role("form")
-        .label_static(opencode_i18n::t!("ui.promptInput.label"))
         .w_full()
         .max_w(crate::style::dock_w())
         .min_h(if spec.docked && spec.shell {
@@ -178,7 +161,6 @@ struct PromptFieldSpec<'a> {
     min_editor_h: f32,
     shell: bool,
     assistive: bool,
-    active_popup: Option<&'static str>,
     active_option: Option<String>,
     placeholder: (String, Color),
     spellcheck: bool,
@@ -186,10 +168,8 @@ struct PromptFieldSpec<'a> {
 
 #[inline(never)]
 fn prompt_field_face(p: &Pal, spec: PromptFieldSpec<'_>) -> El {
-    let mut prompt = prompt_dir(crate::style::field(spec.edit, spec.prompt_font), spec.shell)
-        .key("prompt")
-        .label_static(opencode_i18n::t!("ui.promptInput.label"))
-        .landmark_entry();
+    let mut prompt =
+        prompt_dir(crate::style::field(spec.edit, spec.prompt_font), spec.shell).key("prompt");
     if spec.assistive {
         if !spec.shell && let Some(listbox) = spec.active_popup {
             prompt = prompt
@@ -212,20 +192,20 @@ fn prompt_field_face(p: &Pal, spec: PromptFieldSpec<'_>) -> El {
         .pt(16.0)
         .pb(8.0)
         .color(p.text)
-        // Break inside overlong tokens (`overflow-wrap: anywhere`, matching `dock/question/shared.rs`)
-        // so unbroken words don't clip past the vertical-only scroller and hide the caret.
-        .wrap_anywhere()
         .w_full()
         .min_h(spec.min_editor_h)
-        // Keep dependent layout animated so line wraps glide in lockstep with `tx.follow_edge()`
-        // instead of emitting `Commit::Instant` on every keystroke, which drops active bottom
-        // scroll slack and `follow_edge` while a paste, dictation, or send transition settles.
-        .animate_edit_layout()
+        // Official Desktop snaps composer line-wrap height in
+        // 0 ms (`packages/app/src/composer/editor/editor.tsx`);
+        // prompt submit flights still animate via `tx.animated()`.
         .placeholder(spec.placeholder.0, spec.placeholder.1)
         .caret(p.text, p.selection)
         .selection_style(p.field_selection)
         .spellcheck(spec.spellcheck)
-        .enter_key_hint(prompt_enter_key_hint())
+        .enter_key_hint(if opencode_ui::style::touch_controls() {
+            rune::EnterKeyHint::Enter
+        } else {
+            rune::EnterKeyHint::Send
+        })
 }
 
 #[inline(never)]
@@ -295,12 +275,9 @@ fn editor_frame(
         .transition(transition)
         .w_full()
         .shrink()
+        .grow(if held { 1.0 } else { 0.0 })
         .children(editor_anchor)
         .child(scrolled);
-    // Only call `.grow(1.0)` while height is held (matching `prompt_viewport_face`): `El::grow(0.0)`
-    // sets `flex-basis: 0`, collapsing the auto-height scroll wrapper to 0 pt once `MinContent`
-    // stops propagating through `Overflow::Scroll`.
-    let editor = if held { editor.grow(1.0) } else { editor };
     match flight.filter(|_| flight_dest) {
         Some(f) => editor
             .matched(format!("{f}/editor"))
@@ -376,15 +353,8 @@ fn finish_composer_box(
     preview: Option<El>,
     editor: El,
     toolbar: Option<El>,
+    below: Option<El>,
 ) -> El {
-    // Pointer-only hover group so hovering the composer reveals the default effort button
-    // instantly with zero view commits while prompt keyboard focus keeps it hidden
-    // (`editor.css:87`).
-    let box_el = if toolbar.is_some() {
-        box_el.hover_group_pointer()
-    } else {
-        box_el
-    };
     box_el
         .preserve_focus_on_press(true)
         .press_on_down()
@@ -401,6 +371,7 @@ fn finish_composer_box(
         )
         .child(editor)
         .children(toolbar)
+        .children(below)
 }
 
 /// Renders only an active request dock (question or permission) without the prompt composer,
@@ -411,7 +382,6 @@ pub fn request_dock<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
     let box_el = col()
         .key("composer")
         .role("form")
-        .label_static(opencode_i18n::t!("ui.promptInput.label"))
         .w_full()
         .max_w(crate::style::dock_w())
         .corners([RADIUS; 4]);

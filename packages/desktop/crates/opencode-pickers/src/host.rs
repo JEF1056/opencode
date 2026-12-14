@@ -45,6 +45,7 @@ mod ops {
         fn picker_fallback_model(&self) -> Option<ModelRef>;
         fn picker_changed(&mut self, scope: &str);
         fn commit_selection(&mut self, selected: Selection, kind: Kind);
+        fn picker_commit_embedded(&mut self, scope: &str, model: ModelRef);
         fn picker_uses_drawer(&self, kind: Kind) -> bool;
         fn picker_menu_scroll_key(&self) -> &'static str;
         fn picker_uses_presets(&self) -> bool;
@@ -83,6 +84,7 @@ mod ops {
         fn picker_fallback_model(&self) -> Option<ModelRef> { <S as PickerHost>::picker_fallback_model(self) }
         fn picker_changed(&mut self, scope: &str) { <S as PickerHost>::picker_changed(self, scope); }
         fn commit_selection(&mut self, selected: Selection, kind: Kind) { <S as PickerHost>::commit_selection(self, selected, kind); }
+        fn picker_commit_embedded(&mut self, scope: &str, model: ModelRef) { <S as PickerHost>::picker_commit_embedded(self, scope, model) }
         fn picker_uses_drawer(&self, kind: Kind) -> bool { <S as PickerHost>::picker_uses_drawer(self, kind) }
         fn picker_menu_scroll_key(&self) -> &'static str { <S as PickerHost>::picker_menu_scroll_key(self) }
         fn picker_uses_presets(&self) -> bool { <S as PickerHost>::picker_uses_presets(self) }
@@ -108,7 +110,11 @@ mod ops {
 
 #[inline(never)]
 fn picker_current_ops(s: &dyn ops::HostOps, kind: Kind) -> String {
-    let sel = s.selection();
+    let sel = s
+        .pickers()
+        .target
+        .as_ref()
+        .map_or_else(|| s.selection(), |t| t.selection.clone());
     match kind {
         Kind::Model => sel.model.key(),
         Kind::Agent => sel.agent,
@@ -211,6 +217,19 @@ pub trait PickerHost: Sized + 'static {
     /// The picks kept for `scope` changed: a host that keeps them across a relaunch writes
     /// them (`selection-machine.ts` `persist.write`).
     fn picker_changed(&mut self, _scope: &str) {}
+    /// An embedded composer's picker committed a model: the host routes it to that composer.
+    fn picker_commit_embedded(&mut self, _scope: &str, _model: ModelRef) {}
+    /// The picker overlay may belong to a second composer. Keep its selection separate
+    /// from `selection()`, which still drives the routed page and its outgoing prompts.
+    fn picker_selection(&self) -> Selection {
+        self.pickers().target.as_ref().map_or_else(|| self.selection(), |target| target.selection.clone())
+    }
+    fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> {
+        match &self.pickers().target {
+            Some(target) => format!("{}-{}", kind.key(), target.scope).into(),
+            None => kind.key().into(),
+        }
+    }
     /// Whether switching agents is enabled by host settings (`general.showCustomAgents`).
     fn picker_agent_enabled(&self) -> bool { true }
     /// Whether the toolbar shows the agent's picker (`packages/app/src/composer/model.ts`
@@ -373,8 +392,23 @@ pub trait PickerHost: Sized + 'static {
         (agent, model)
     }
 
+    /// The picker overlay may belong to a second composer. Keep its selection separate
+    /// from `selection()`, which still drives the routed page and its outgoing prompts.
+    fn picker_selection(&self) -> Selection {
+        self.pickers().target.as_ref().map_or_else(|| self.selection(), |target| target.selection.clone())
+    }
+
+    fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> {
+        match &self.pickers().target {
+            Some(target) => format!("{}-{}", kind.key(), target.scope).into(),
+            None => kind.key().into(),
+        }
+    }
+
+    fn picker_commit_embedded(&mut self, _scope: &str, _model: ModelRef) {}
+
     fn picker_items_for(&self, kind: Kind) -> PickerItems {
-        let selection = self.selection();
+        let selection = self.picker_selection();
         let pk = self.pickers();
         match kind {
             Kind::Model => pk.cached_model_items(
@@ -419,7 +453,7 @@ pub trait PickerHost: Sized + 'static {
     fn model_effort(&self, key: &str) -> Option<String> {
         let pk = self.pickers();
         let m = pk.catalog.models.find_first_key(key).filter(|m| !m.variants.is_empty())?;
-        let s = self.selection();
+        let s = self.picker_selection();
         let current = s.model.id == m.id() && s.model.provider == m.provider();
         let effort = pk.staged.get(key).cloned()
             .or_else(|| current.then(|| s.model.variant.clone()))
@@ -490,6 +524,7 @@ pub trait PickerHost: Sized + 'static {
         let opening_model = kind == Kind::Model && self.pickers().open() != Some(Kind::Model);
         let opening_agent = kind == Kind::Agent && self.pickers().open() != Some(Kind::Agent);
         if opening_model
+            && self.pickers().target.is_none()
             && !self.pickers().has_paid_provider()
             && self.picker_open_unpaid(tx)
         {
@@ -543,6 +578,7 @@ pub trait PickerHost: Sized + 'static {
         if pk.open().is_some() {
             let _ = menu::step(&mut pk.menu, menu::Event::Close(menu::CloseReason::Replaced));
         }
+        pk.target = None;
         pk.provider_filter = Some(provider.to_owned());
         pk.clear_items_cache();
         let eff = menu::step(
@@ -591,6 +627,15 @@ pub trait PickerHost: Sized + 'static {
         search.focused = false;
         search.cancel_composition();
         search.break_history_group();
+        // An embedded composer's picker returns focus to its own prompt, not the routed page's.
+        if let Some(target) = pk.target.take() {
+            match eff {
+                menu::Effect::ReturnTrigger { key, ring } => tx.return_focus(format!("{key}-{}", target.scope), ring),
+                menu::Effect::FocusComposer => tx.return_focus(format!("prompt-{}", target.scope), false),
+                _ => {}
+            }
+            return;
+        }
         self.apply_menu_effect(eff, tx);
     }
 

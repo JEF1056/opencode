@@ -12,7 +12,10 @@ use opencode_ui::style::UI;
 use rune::{Align, Color, El, KeyPlatform, Spring, TextStyle, Transition, Tx, col, el, icon, row, text};
 
 use super::actions::ops as preset_ops;
-use super::state::{Row, SpeedEvent, SpeedMenu, active_row_in, current_model_inner, integration_of};
+use super::state::{
+    Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_model_inner, current_preset,
+    current_preset_inner, entries, integration_of,
+};
 use super::{BOLT, CLOCK, Offer, Speed, bolts_of, maker_of, provider_display_name, speed_name};
 use crate::{Kind, PickerHost, Pickers, menu};
 
@@ -158,10 +161,55 @@ fn trigger_label<'a>(pk: &'a Pickers, sel: &'a ModelRef) -> TriggerLabel<'a> {
 /// Composer trigger for the model preset menu (`ModelPresetControl`).
 #[inline]
 pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
-    let sel = s.selection();
-    let label = trigger_label(s.pickers(), &sel.model);
-    let open = s.pickers().open() == Some(Kind::Model);
-    let button = trigger_inner(p, label, chevron, open, s.picker_uses_drawer(Kind::Model));
+    trigger_for(s, p, &s.selection().model, chevron)
+}
+
+/// The preset trigger for an explicit selection: an embedded composer's picker targets its own
+/// selection, not the routed session's.
+pub(crate) fn trigger_for<S: PickerHost>(s: &S, p: &Pal, sel: &opencode_kit::model::ModelRef, chevron: bool) -> El {
+    let open = s.pickers().target.is_none() && s.pickers().open() == Some(Kind::Model);
+    let pk = s.pickers();
+    let item = current_model(s).filter(|_| pk.is_model_available(sel));
+    let cur = item.and_then(|_| current_preset(s));
+    let name = pk.model_name(sel);
+    let mut current = name.trim().to_owned();
+    let mut words = row().key("preset-trigger-words").shrink().min_w(0.0).gap(6.0).center_y();
+    words = words.child(text(name).key("model-name").font(BUTTON).color(p.text).shrink().truncate_fade());
+    if let Some(variant) = cur.as_ref().and_then(|c| c.variant.as_deref()) {
+        let label = effort_label(variant);
+        crate::view::push_label_part(&mut current, &label);
+        words = words.child(text(label).key("preset-variant").font(BUTTON).color(effort_ink(p)));
+    }
+    if let (Some(item), Some(sp)) = (item, cur.as_ref().and_then(|c| c.speed.as_deref())) {
+        let offered = pk.speeds_for(&item.key);
+        crate::view::push_label_part(&mut current, &speed_name(Some(sp)));
+        words = words.child(speed_mark(p, sp, &offered));
+    }
+    // Fold the account with the chevron before the model name has to truncate.
+    if chevron && let Some(account) = item.and_then(trigger_account) {
+        crate::view::push_label_part(&mut current, account);
+        words = words
+            .child(text("·").key("preset-account-dot").font(BUTTON).color(p.faint))
+            .child(text(account).key("preset-account").font(BUTTON).color(p.faint).shrink().truncate_fade());
+    }
+    let button = crate::chrome::ghost_with(p, Kind::Model.key(), words, chevron, open);
+    let mut button = crate::view::apply_trigger_label(button, Kind::Model.choose_label(), &current)
+        .has_popup(if s.picker_uses_drawer(Kind::Model) {
+            rune::HasPopup::Dialog
+        } else {
+            rune::HasPopup::Menu
+        })
+        .expanded(open)
+        .motion(Spring::NONE)
+        .preserve_focus_on_press(true);
+    if open {
+        button = button.fill(p.pressed).hover(Color::TRANSPARENT);
+    } else if !opencode_ui::style::narrow() {
+        button = button
+            .help(Kind::Model.choose_label())
+            .help_above()
+            .help_keys(opencode_ui::keymap::Bind::Model.keycaps());
+    }
     button.on_press(|s: &mut S, tx: &mut Tx| {
         let pointer = !tx.by_keys() && !tx.focus_visible() && tx.focused() == Some(Kind::Model.key());
         let gesture = if pointer {

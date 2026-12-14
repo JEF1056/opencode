@@ -1684,7 +1684,6 @@ export type SessionForked = {
     sessionID: SessionID
     parentID: SessionID
     boundary: SessionForkBoundary
-    side?: boolean
     instructions?: { [x: InstructionKey]: InstructionHash }
     instructionEntries?: InstructionEntrySnapshot
   }
@@ -2890,7 +2889,7 @@ export type ModelInfo = {
 export type SessionInfo = {
   id: SessionID
   parentID?: SessionID
-  fork?: { sessionID: SessionID; boundary: SessionForkBoundary; side?: boolean }
+  fork?: { sessionID: SessionID; boundary: SessionForkBoundary }
   projectID: ProjectID
   agent?: AgentID
   model?: ModelRef
@@ -4572,7 +4571,6 @@ export type ExperimentalSessionImportInput = {
       readonly boundary:
         | { readonly type: "before"; readonly messageID: string }
         | { readonly type: "through"; readonly messageID: string }
-      readonly side?: boolean
     }
     readonly projectID: string
     readonly agent?: string
@@ -4633,6 +4631,12 @@ export type ExperimentalSessionSideCreateOutput = { data: SessionInfo }["data"]
 export type ExperimentalSessionSideListInput = { readonly sessionID: string }
 
 export type ExperimentalSessionSideListOutput = { data: Array<SessionInfo> }["data"]
+
+export type ExperimentalSessionSideMetadataInput = { readonly sessionID: string }
+
+export type ExperimentalSessionSideMetadataOutput = {
+  data: { mainSessionID: SessionID; agent?: AgentID | null; model?: ModelRef | null } | null
+}["data"]
 
 export type ExperimentalSessionSkillInput = {
   readonly sessionID: string
