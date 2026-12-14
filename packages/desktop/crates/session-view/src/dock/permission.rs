@@ -496,24 +496,28 @@ fn build_permission_details(
 /// Rune groups the approvals into a split button under the scrolling details so a long script
 /// never pushes the controls away from the composer's bottom edge.
 pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
-    let (
-        Pending::Permission {
-            id,
-            session,
-            action,
-            resources,
-            message,
-            input,
-            can_save,
-            automation,
-            ..
-        },
-        total,
-    ) = ops::perm_active(s)?
+    let (request, total) = ops::perm_active(s)?;
+    let origin = origin(s, request.session());
+    card(s, p, request, total, origin)
+}
+
+/// Render the same approval dock for a session displayed alongside the active page.
+pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin: Option<String>) -> Option<Vec<El>> {
+    let Pending::Permission {
+        id,
+        session,
+        action,
+        resources,
+        message,
+        input,
+        can_save,
+        automation,
+        ..
+    } = request
     else {
         return None;
     };
-    let who = origin(s, &session);
+    let who = origin;
     let schedule = automation
         .as_ref()
         .and_then(|job| job.trigger.as_ref())

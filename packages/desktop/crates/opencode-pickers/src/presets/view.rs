@@ -10,7 +10,10 @@ use opencode_ui::popover as pop;
 use opencode_ui::style::UI;
 use rune::{Align, Color, El, KeyPlatform, Spring, TextStyle, Transition, Tx, col, el, icon, row, text};
 
-use super::state::{Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_preset, entries};
+use super::state::{
+    Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_model_inner, current_preset,
+    current_preset_inner, entries,
+};
 use super::{BOLT, CLOCK, Offer, Speed, bolts_of, maker_of, speed_name};
 use crate::{Kind, PickerHost, menu};
 
@@ -96,12 +99,17 @@ fn trigger_account(model: &Model) -> Option<&'static str> {
 
 /// Composer trigger for the model preset menu (`ModelPresetControl`).
 pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
-    let open = s.pickers().open() == Some(Kind::Model);
-    let sel = s.selection().model;
+    trigger_for(s, p, &s.selection().model, chevron)
+}
+
+/// The preset trigger for an explicit selection: an embedded composer's picker targets its own
+/// selection, not the routed session's.
+pub(crate) fn trigger_for<S: PickerHost>(s: &S, p: &Pal, sel: &opencode_kit::model::ModelRef, chevron: bool) -> El {
+    let open = s.pickers().target.is_none() && s.pickers().open() == Some(Kind::Model);
     let pk = s.pickers();
-    let item = current_model(s).filter(|_| pk.is_model_available(&sel));
+    let item = current_model(s).filter(|_| pk.is_model_available(sel));
     let cur = item.and_then(|_| current_preset(s));
-    let name = pk.model_name(&sel);
+    let name = pk.model_name(sel);
     let mut current = name.trim().to_owned();
     let mut words = row().key("preset-trigger-words").shrink().min_w(0.0).gap(6.0).center_y();
     words = words.child(text(name).key("model-name").font(BUTTON).color(p.text).shrink().truncate_fade());
@@ -156,8 +164,8 @@ pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
 pub fn trigger_label_w<S: PickerHost>(s: &S, measure: impl Fn(&str) -> f32) -> [f32; 2] {
     let sel = s.selection().model;
     let pk = s.pickers();
-    let item = current_model(s).filter(|_| pk.is_model_available(&sel));
-    let cur = item.and_then(|_| current_preset(s));
+    let item = current_model_inner(pk, &sel).filter(|_| pk.is_model_available(&sel));
+    let cur = item.and_then(|_| current_preset_inner(pk, &sel));
     let name = pk.model_name(&sel);
     let mut w = measure(&name);
     if let Some(variant) = cur.as_ref().and_then(|c| c.variant.as_deref()) {
@@ -262,7 +270,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     // its default flip (`preset-menu.tsx:297`), which is plainly a bug here: on a new session
     // the short Favorites list fits above the composer and a search's longer one doesn't, so
     // the menu jumped over its trigger between two keystrokes.
-    let anchored = pop::place_pinned(s.knobs(), surface, Kind::Model.key(), s.picker_presets_side(), Align::Start, 6.0);
+    let anchored = pop::place_pinned(s.knobs(), surface, &s.picker_anchor(Kind::Model), s.picker_presets_side(), Align::Start, 6.0);
     let mut out = vec![scrim, anchored];
 
     if let SpeedMenu::Open(sel_idx) = s.pickers().preset_menu.speed_menu {

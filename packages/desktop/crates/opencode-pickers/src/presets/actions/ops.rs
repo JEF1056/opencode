@@ -22,6 +22,7 @@ pub(in super::super) trait PresetOps: 'static {
     fn pickers(&self) -> &Pickers;
     fn pickers_mut(&mut self) -> &mut Pickers;
     fn selection(&self) -> Selection;
+    fn picker_selection(&self) -> Selection;
     fn commit_selection(&mut self, selected: Selection, kind: Kind);
     fn close_picker_with(&mut self, reason: menu::CloseReason, tx: &mut Tx);
     fn recent_at_open(&self) -> Vec<String>;
@@ -43,6 +44,10 @@ impl<S: PickerHost> PresetOps for S {
         <S as PickerHost>::selection(self)
     }
 
+    fn picker_selection(&self) -> Selection {
+        <S as PickerHost>::picker_selection(self)
+    }
+
     fn commit_selection(&mut self, selected: Selection, kind: Kind) {
         <S as PickerHost>::commit_selection(self, selected, kind);
     }
@@ -62,30 +67,30 @@ impl<S: PickerHost> PresetOps for S {
 
 #[inline(never)]
 pub(in super::super) fn current_model(s: &dyn PresetOps) -> Option<&Model> {
-    current_model_inner(s.pickers(), &s.selection().model)
+    current_model_inner(s.pickers(), &s.picker_selection().model)
 }
 
 #[inline(never)]
 pub(in super::super) fn current_preset(s: &dyn PresetOps) -> Option<Preset> {
-    current_preset_inner(s.pickers(), &s.selection().model)
+    current_preset_inner(s.pickers(), &s.picker_selection().model)
 }
 
 #[inline(never)]
 pub(in super::super) fn presets_list(s: &dyn PresetOps) -> Vec<Preset> {
-    let agent = s.selection().agent;
+    let agent = s.picker_selection().agent;
     presets_list_inner(s.pickers(), &agent)
 }
 
 #[inline(never)]
 pub(in super::super) fn valid_presets(s: &dyn PresetOps) -> Vec<ValidPreset<'_>> {
-    let agent = s.selection().agent;
+    let agent = s.picker_selection().agent;
     valid_presets_inner(s.pickers(), &agent)
 }
 
 #[inline(never)]
 pub(in super::super) fn entries(s: &dyn PresetOps) -> Vec<Entry<'_>> {
     let pk = s.pickers();
-    let sel = s.selection();
+    let sel = s.picker_selection();
     let valid = valid_presets_inner(pk, &sel.agent);
     entries_inner(pk, &sel.agent, &sel.model, valid)
 }

@@ -121,6 +121,7 @@ struct PermissionMeta {
     prompt: String,
     input: Vec<String>,
     required: bool,
+    message: Option<String>,
 }
 
 strict_map!('de, PermissionMeta, PermissionMeta::default(), |map| {
@@ -135,6 +136,7 @@ strict_map!('de, PermissionMeta, PermissionMeta::default(), |map| {
             "prompt" => out.prompt = map.next_value::<StrictLenientString>()?.0.unwrap_or_default(),
             "input" => out.input = map.next_value::<InputLines>()?.0,
             "required" => out.required = map.next_value::<StrictLenientBool>()?.0 == Some(true),
+            "message" => out.message = map.next_value::<StrictLenientString>()?.0,
             _ => {
                 map.next_value::<StrictIgnored>()?;
             }
@@ -187,6 +189,8 @@ strict_map!('de, WirePermission, WirePermission(None), |map| {
     if id.is_empty() {
         return Ok(WirePermission(None));
     }
+    // A handoff carries its target message in metadata, not in `resources`.
+    let resources = if action == "handoff" { meta.message.into_iter().collect() } else { resources };
     Ok(WirePermission(Some(Pending::Permission {
         id,
         session,

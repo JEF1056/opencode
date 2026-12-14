@@ -159,8 +159,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const env = {
         I18n,
         Models: ctx.GetService("Models"),
-        Dialog: ctx.GetService("Dialog"),
-        Menu: ctx.GetService("Menu"),
         Theme: ctx.GetService("Theme"),
         System,
         state,
