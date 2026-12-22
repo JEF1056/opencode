@@ -393,19 +393,6 @@ pub trait PickerHost: Sized + 'static {
     }
 
     /// The picker overlay may belong to a second composer. Keep its selection separate
-    /// from `selection()`, which still drives the routed page and its outgoing prompts.
-    fn picker_selection(&self) -> Selection {
-        self.pickers().target.as_ref().map_or_else(|| self.selection(), |target| target.selection.clone())
-    }
-
-    fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> {
-        match &self.pickers().target {
-            Some(target) => format!("{}-{}", kind.key(), target.scope).into(),
-            None => kind.key().into(),
-        }
-    }
-
-    fn picker_commit_embedded(&mut self, _scope: &str, _model: ModelRef) {}
 
     fn picker_items_for(&self, kind: Kind) -> PickerItems {
         let selection = self.picker_selection();

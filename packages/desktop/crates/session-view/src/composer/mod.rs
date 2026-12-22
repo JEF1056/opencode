@@ -7,7 +7,6 @@ mod field_menu;
 mod view;
 pub use opencode_runtime::composer_mode as mode;
 pub use opencode_ui::prompt_history as history;
-pub use opencode_ui::widgets::{submit_button, submit_ink, submit_surface};
 pub use view::{Embedded, composer, composer_in, composer_with_region, embedded, request_dock};
 
 use opencode_kit::client::PathAttachment;
@@ -24,6 +23,143 @@ use crate::TimelineHost;
 use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::DOCK_SIDE;
+
+mod ops {
+    use opencode_kit::client::PathAttachment;
+    use opencode_kit::model::{Attachment, Inbox, Transcript};
+    use rune::{TextEdit, Tx};
+
+    use super::{ComposerHost, attachments};
+    use crate::TimelineHost;
+    use crate::jump::Ends;
+    use crate::working::Working;
+
+    pub(super) type LayoutRead = Box<dyn FnOnce(&mut dyn LandOps, Option<[f32; 4]>, &mut Tx)>;
+    pub(super) type PresentedRead =
+        Box<dyn FnOnce(&mut dyn LandOps, Option<([f32; 4], f32)>, &mut Tx)>;
+
+    pub(super) trait LandOps: 'static {
+        fn ends(&self) -> &Ends;
+        fn return_to_end(&mut self, session: &str);
+        fn watch_glide(&self, session: &str, tx: &mut Tx);
+        fn inbox_for(&self, session: &str) -> Option<&Inbox>;
+        fn visit_transcript(&self, session: &str, f: &mut dyn FnMut(&Transcript));
+        fn session_revert(&self, session: &str) -> Option<&str>;
+        fn working_state(&self) -> &Working;
+        fn smooth_timeline(&self) -> bool;
+        fn smooth_scroll(&self) -> bool;
+        fn reduced_motion(&self) -> bool;
+        fn read_layout(&self, tx: &mut Tx, key: String, f: LayoutRead);
+        fn read_presented(&self, tx: &mut Tx, key: String, f: PresentedRead);
+        fn launch_prompt(&mut self, session: &str, local: &str, from: &str, tx: &mut Tx);
+    }
+
+    const _: Option<&dyn LandOps> = None;
+
+    impl<S: TimelineHost> LandOps for S {
+        fn ends(&self) -> &Ends { <S as TimelineHost>::ends(self) }
+        fn return_to_end(&mut self, session: &str) { crate::jump::return_to_end(self, session); }
+        fn watch_glide(&self, session: &str, tx: &mut Tx) { crate::jump::watch_glide(self, session, tx); }
+        fn inbox_for(&self, session: &str) -> Option<&Inbox> {
+            <S as TimelineHost>::inbox_for(self, session)
+        }
+        fn visit_transcript(&self, session: &str, f: &mut dyn FnMut(&Transcript)) {
+            let _ = <S as TimelineHost>::with_transcript(self, session, f);
+        }
+        fn session_revert(&self, session: &str) -> Option<&str> {
+            <S as TimelineHost>::session_revert(self, session)
+        }
+        fn working_state(&self) -> &Working { <S as TimelineHost>::working_state(self) }
+        fn smooth_timeline(&self) -> bool { <S as TimelineHost>::smooth_timeline(self) }
+        fn smooth_scroll(&self) -> bool { <S as TimelineHost>::smooth_scroll(self) }
+        fn reduced_motion(&self) -> bool { <S as TimelineHost>::reduced_motion(self) }
+        fn read_layout(&self, tx: &mut Tx, key: String, f: LayoutRead) {
+            tx.read_layout(key, move |s: &mut S, rect, tx| f(s, rect, tx));
+        }
+        fn read_presented(&self, tx: &mut Tx, key: String, f: PresentedRead) {
+            tx.read_presented(key, move |s: &mut S, drawn, tx| f(s, drawn, tx));
+        }
+        fn launch_prompt(&mut self, session: &str, local: &str, from: &str, tx: &mut Tx) {
+            attachments::launch_prompt(self, session, local, from, tx);
+        }
+    }
+
+    pub(super) trait ComposerOps: 'static {
+        fn composer_edit(&self) -> &TextEdit;
+        fn composer_edit_mut(&mut self) -> &mut TextEdit;
+        fn composer_busy(&self) -> bool;
+        fn composer_stop(&mut self, tx: &mut Tx);
+        fn composer_attachments(&self) -> &[Attachment];
+        fn composer_paste_attachment(&mut self, attachment: Attachment) -> bool;
+        fn composer_accepts_images(&self) -> bool;
+        fn composer_stage_pasted_image(
+            &mut self,
+            mime: &str,
+            ext: &str,
+            bytes: &[u8],
+        ) -> Option<attachments::PasteOutcome>;
+        fn composer_paste_rejected(&mut self, title: &str, description: &str);
+        fn composer_paste_files(&mut self, files: &[std::path::PathBuf]) -> bool;
+        fn composer_path_attachments(&self) -> &[PathAttachment];
+        fn composer_has_extra_payload(&self) -> bool;
+        fn composer_shell_mode(&self) -> bool;
+        fn composer_dictating(&self) -> bool;
+        fn composer_on_change(&mut self, tx: &mut Tx);
+        fn transcript_source_id(&self) -> u64;
+        fn active_session_id(&self) -> Option<&str>;
+        fn clock(&self) -> f64;
+    }
+
+    const _: Option<&dyn ComposerOps> = None;
+
+    impl<S: ComposerHost> ComposerOps for S {
+        fn composer_edit(&self) -> &TextEdit { <S as ComposerHost>::composer_edit(self) }
+        fn composer_edit_mut(&mut self) -> &mut TextEdit {
+            <S as ComposerHost>::composer_edit_mut(self)
+        }
+        fn composer_busy(&self) -> bool { <S as ComposerHost>::composer_busy(self) }
+        fn composer_stop(&mut self, tx: &mut Tx) { <S as ComposerHost>::composer_stop(self, tx); }
+        fn composer_attachments(&self) -> &[Attachment] {
+            <S as ComposerHost>::composer_attachments(self)
+        }
+        fn composer_paste_attachment(&mut self, attachment: Attachment) -> bool {
+            <S as ComposerHost>::composer_paste_attachment(self, attachment)
+        }
+        fn composer_accepts_images(&self) -> bool {
+            <S as ComposerHost>::composer_accepts_images(self)
+        }
+        fn composer_stage_pasted_image(
+            &mut self,
+            mime: &str,
+            ext: &str,
+            bytes: &[u8],
+        ) -> Option<attachments::PasteOutcome> {
+            <S as ComposerHost>::composer_stage_pasted_image(self, mime, ext, bytes)
+        }
+        fn composer_paste_rejected(&mut self, title: &str, description: &str) {
+            <S as ComposerHost>::composer_paste_rejected(self, title, description);
+        }
+        fn composer_paste_files(&mut self, files: &[std::path::PathBuf]) -> bool {
+            <S as ComposerHost>::composer_paste_files(self, files)
+        }
+        fn composer_path_attachments(&self) -> &[PathAttachment] {
+            <S as ComposerHost>::composer_path_attachments(self)
+        }
+        fn composer_has_extra_payload(&self) -> bool {
+            <S as ComposerHost>::composer_has_extra_payload(self)
+        }
+        fn composer_shell_mode(&self) -> bool { <S as ComposerHost>::composer_shell_mode(self) }
+        fn composer_dictating(&self) -> bool { <S as ComposerHost>::composer_dictating(self) }
+        fn composer_on_change(&mut self, tx: &mut Tx) {
+            <S as ComposerHost>::composer_on_change(self, tx);
+        }
+        fn transcript_source_id(&self) -> u64 { <S as TimelineHost>::transcript_source_id(self) }
+        fn active_session_id(&self) -> Option<&str> {
+            <S as TimelineHost>::active_session_id(self)
+        }
+        fn clock(&self) -> f64 { <S as TimelineHost>::clock(self) }
+    }
+}
 
 /// The editor's height cap, its padding included (Desktop's `max-h-[180px]`).
 pub const COMPOSER_MAX_H: f32 = 180.0;
@@ -95,7 +231,7 @@ fn prior_width<S: TimelineHost>(s: &S, session: &str, local: &str, tx: &mut Tx) 
             // prompts. Keep looking through it, without inflating cold text.
             match msg {
                 Message::User { id, text } => include(id, text.as_live_str()),
-                Message::Notice(n) if n.kind != NoticeKind::Idle => continue,
+                Message::Notice(n) if !matches!(n.kind, NoticeKind::Idle(_)) => continue,
                 _ => break,
             }
         }
@@ -369,6 +505,9 @@ pub trait ComposerHost: TimelineHost {
     fn composer_paste_attachment(&mut self, _attachment: Attachment) -> bool { false }
     /// Whether the currently selected model accepts inline image attachments.
     fn composer_accepts_images(&self) -> bool { true }
+    fn composer_stage_pasted_image(&mut self, _mime: &str, _ext: &str, _bytes: &[u8]) -> Option<attachments::PasteOutcome> { None }
+    fn composer_active_popup(&self) -> Option<&'static str> { None }
+    fn composer_on_selection(&mut self, _tx: &mut Tx) {}
     /// Surfaces a toast when a pasted image is rejected (size limit or non-vision model).
     fn composer_paste_rejected(&mut self, _title: &str, _description: &str) {}
     /// Files pasted from the clipboard (Finder's ⌘C); true when the host attached them.

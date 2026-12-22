@@ -6,7 +6,8 @@ use opencode_kernel::Slot;
 use opencode_kit::model::{ModelRef, Pending};
 use rune::{El, TextEdit, Tracked, Tx, col, spacer, text};
 use session_view::composer;
-use session_view::pickers::{self, Effort, PickerHost, Selection};
+use opencode_pickers::{Effort, PickerHost, Selection};
+use opencode_pickers::{menu, view as pickers_view};
 
 use crate::App;
 use crate::palette::Pal;
@@ -49,7 +50,7 @@ pub(crate) fn keep(s: &App, ids: &mut Vec<String>) {
 
 pub(crate) fn close(s: &mut App, id: &str, tx: &mut Tx) {
     if s.pickers().target.as_ref().is_some_and(|target| target.scope == id) {
-        s.close_picker_with(pickers::menu::CloseReason::Replaced, tx);
+        s.close_picker_with(menu::CloseReason::Replaced, tx);
     }
     s.kernel.slots.get_mut(&THREADS).0.remove(id);
 }
@@ -57,9 +58,9 @@ pub(crate) fn close(s: &mut App, id: &str, tx: &mut Tx) {
 fn open(s: &mut App, parent: String, id: String) {
     if contains(s, &id) { return; }
     s.kernel.slots.get_mut(&THREADS).0.insert(id.clone(), Thread::Opening);
-    s.job(move |srv| {
-        let result = srv.get(&format!("/api/experimental/session/{id}/side/metadata"));
-        Box::new(move |s, tx| {
+    s.job_async(move |srv| async move {
+        let result = srv.get(&format!("/api/experimental/session/{id}/side/metadata")).await;
+        Box::new(move |s: &mut App, tx: &mut Tx| {
             let Some(slot) = s.kernel.slots.get_mut(&THREADS).0.get_mut(&id) else { return };
             let info = match result {
                 Ok(v) if v["data"]["mainSessionID"] == parent => v,
@@ -85,7 +86,7 @@ fn open(s: &mut App, parent: String, id: String) {
             s.open_page(&id, tx);
             s.read_requests(&id);
             s.reread_inbox(&id);
-        })
+        }) as crate::workspace::lifecycle::jobs::Apply
     });
 }
 
@@ -128,13 +129,13 @@ fn write(s: &mut App, id: &str, action: Write) {
     if matches!(action, Write::Sending(_)) { edit.replace_text(""); }
     *phase = Phase::Submitting;
     let id = id.to_owned();
-    s.job(move |srv| {
+    s.job_async(move |srv| async move {
         let result = match &action {
-            Write::Sending(words) => srv.send_prompt(&id, words),
-            Write::Switching(model) => srv.switch_model(&id, model),
-            Write::Stopping => srv.stop(&id).map(|_| ()),
+            Write::Sending(words) => srv.send_prompt(&id, words).await,
+            Write::Switching(model) => srv.switch_model(&id, model).await,
+            Write::Stopping => srv.stop(&id).await.map(|_| ()),
         };
-        Box::new(move |s, _| {
+        Box::new(move |s: &mut App, _: &mut Tx| {
             let Some(Thread::Open { phase, edit, selection }) = s.kernel.slots.get_mut(&THREADS).0.get_mut(&id) else { return };
             *phase = Phase::Ready;
             match result {
@@ -148,7 +149,7 @@ fn write(s: &mut App, id: &str, action: Write) {
                     crate::status_toast::failed_wire(s, opencode_i18n::t!("common.requestFailed"), &err);
                 }
             }
-        })
+        }) as crate::workspace::lifecycle::jobs::Apply
     });
 }
 
@@ -178,7 +179,7 @@ pub(crate) fn view(s: &App, p: &Pal, parent: &str, id: &str, width: f32, tip: El
         dock = dock.children(session_view::dock::permission::card(s, p, req.clone(), 1 + permissions.count(), None).unwrap_or_default());
     } else {
         let mut toolbar = vec![text("/btw").font(composer::PROMPT).color(p.faint).pl(8.0)];
-        toolbar.extend(pickers::view::embedded(s, p, id, selection, width < 520.0));
+        toolbar.extend(pickers_view::embedded(s, p, id, selection, width < 520.0));
         toolbar.push(spacer().min_w(0.0));
         let card = composer::embedded(s, p, id, composer::Embedded {
             edit, access: editor, submit, toolbar,

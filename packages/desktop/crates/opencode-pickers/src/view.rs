@@ -719,7 +719,7 @@ fn picker_item_opt(
 fn finish_picker_menu(
     knobs: &rune_knobs::Knobs,
     p: &Pal,
-    kind: Kind,
+    _kind: Kind,
     anchor: &str,
     search: &str,
     mut menu: El,
