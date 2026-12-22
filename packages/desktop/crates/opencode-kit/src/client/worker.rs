@@ -390,7 +390,7 @@ async fn handle_request(r: Request, server: Server, inbox_tx: Sender<Incoming>, 
         Request::Lookup(id) => match server.listed_session(&id) {
             Ok(None) => send(Incoming::LookupMissing(id)),
             Ok(Some(info)) => send(Incoming::Info(info)),
-            Err(e) if e.status() == Some(404) => send(Incoming::LookupMissing(id)),
+            Err(e) if e.is_session_not_found() => send(Incoming::LookupMissing(id)),
             Err(_) => true,
         },
         Request::Active { epoch } => send(match server.active_sessions().await {
