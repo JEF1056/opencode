@@ -42,14 +42,13 @@ const LABEL_TEXT = Object.freeze({
     minW: 0,
 });
 
-panel.label = function (env, view, props) {
+panel.label = function (env, view, props, threadTitle) {
     const id = props.instance ?? "";
-    const session = env.owner(props.sessionId, id);
-    const title =
-        machine.tab(env.state, env.saved(session), session, id) ??
+    const title = threadTitle ??
+        machine.tab(env.state, env.saved(props.sessionId), props.sessionId, id) ??
         env.I18n.T("tab.title");
     // A label of its own keeps the trigger's ink, selected or not (`flex items-center gap-1.5`).
-    const unread = env.unread(session, id);
+    const unread = env.unread(props.sessionId, id);
     return view.Memo(`btw-label-${id}`, unread ? `${title}\n` : title, () => {
         const children = [
             ui.icon("comment", LABEL_ICON),
