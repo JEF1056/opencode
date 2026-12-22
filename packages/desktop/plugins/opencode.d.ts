@@ -1,4 +1,4 @@
-// OpenCode plugin contract 1.22: TypeScript ambient declarations for Psychoscript JS plugins.
+// OpenCode plugin contract 1.23: TypeScript ambient declarations for Psychoscript JS plugins.
 // Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit.
 // Type-check plugins with `tsc --noEmit -p plugins/tsconfig.json`.
 
@@ -13066,6 +13066,11 @@ interface ComposerService {
      * @since 1.14
      */
     Quotable(): boolean;
+    /**
+     * The prompt text of the quotes currently attached to the composer, in order; empty when none.
+     * @since 1.23
+     */
+    Quotes(): string[];
     /**
      * Attaches a quote card to the active composer.
      * @since 1.14

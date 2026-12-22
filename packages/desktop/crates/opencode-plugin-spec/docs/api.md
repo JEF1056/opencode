@@ -1,4 +1,4 @@
-# OpenCode plugin API reference (contract 1.22)
+# OpenCode plugin API reference (contract 1.23)
 
 > Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,7 +6,7 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.22`.
+Contract versions are `MAJOR.MINOR`. This is contract `1.23`.
 
 - A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
 - Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
@@ -530,6 +530,7 @@ The active session's or draft's composer. Halves: window.
 | `.Focus` | `() => void` | Focuses the active composer input. Since 1.14. |
 | `.SetModel` | `(providerId: string, modelId: string, variant?: string) => void` | Switches the active composer's selected model and optional variant. Since 1.14. |
 | `.Quotable` | `() => boolean` | Whether the active composer can currently accept a quote card. Since 1.14. |
+| `.Quotes` | `() => string[]` | The prompt text of the quotes currently attached to the composer, in order; empty when none. Since 1.23. |
 | `.AttachQuote` | `(spec: ComposerQuoteSpec) => void` | Attaches a quote card to the active composer. Since 1.14. |
 | `.TextChanged` | `Signal<[string]>` | Fires with the new text when the active composer's text changes. Since 1.14. |
 | `.SetGhostText` | `(text?: string, opts?: GhostTextOptions) => void` | Displays inline ghost text in the active composer without shifting layout height. Auto-clears on text edits and hides during IME composition. Since 1.15. |

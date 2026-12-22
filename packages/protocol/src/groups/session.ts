@@ -329,7 +329,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
             identifier: "experimental.session.side.create",
             summary: "Ask a side question",
             description:
-              "Fork the session's current context into a /btw side thread, titled and prompted with the question. The thread can read but not change files, can hand work to the session, and is listed only with its session's side threads. Returns once the question is queued. Experimental: may change without compatibility guarantees.",
+              "Fork the session's current context into a /btw side thread, titled and prompted with the question. The thread is told to read and search rather than change files, can hand work to the session, and is listed only with its session's side threads. Returns once the question is queued. Experimental: may change without compatibility guarantees.",
           }),
         ),
     )

@@ -230,6 +230,21 @@ impl binding::Service for ComposerServiceHost {
         with_app("Composer.Quotable", |app| Ok(crate::quote::QuoteHost::quote_session(app).is_some()))
     }
 
+    fn quotes(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Vec<String>>> {
+        cx::read(Dep::Composer);
+        with_app("Composer.Quotes", |app| {
+            Ok(app
+                .kernel
+                .slots
+                .get(&crate::quote::QUOTE)
+                .items
+                .iter()
+                .map(|q| q.comment.prompt_text())
+                .collect::<Vec<_>>()
+                .into())
+        })
+    }
+
     fn attach_quote(&self, _ctx: &mut HostCtx<'_>, q: spec::ComposerQuoteSpec) -> JsResult<()> {
         composer_later("Composer.AttachQuote", move |s, tx| {
             if crate::quote::QuoteHost::quote_session(s).is_none() {

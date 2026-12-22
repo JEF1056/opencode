@@ -192,7 +192,11 @@ module.exports = plugin.defineWindow((ctx) => {
         run: async (input) => {
             const [session, agent, model] = routed();
             if (!session) return;
-            const question = (input || "").trim();
+            // The composer's /btw expansion already merges pending quotes into `input`; the palette
+            // and programmatic runs don't, so attach them here when the input carries none.
+            const typed = (input || "").trim();
+            const quoted = typed || !Composer.Quotable() ? [] : Composer.Quotes();
+            const question = [...quoted, typed].filter(Boolean).join("\n\n");
             const flags = await Server.RequestAsync("GET", "/api/experimental/flag", null, {
                 server: session.serverId, directory: session.directory,
             });

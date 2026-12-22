@@ -443,6 +443,7 @@ pub static COMPOSER_SERVICE: ServiceSpec = ServiceSpec {
         MethodSpec { name: "Focus", yields: false, halves: &[], params: &[], ret: "()" },
         MethodSpec { name: "SetModel", yields: false, halves: &[], params: &[ParamSpec { name: "providerId", ty: "string", optional: false }, ParamSpec { name: "modelId", ty: "string", optional: false }, ParamSpec { name: "variant", ty: "string", optional: true }], ret: "()" },
         MethodSpec { name: "Quotable", yields: false, halves: &[], params: &[], ret: "boolean" },
+        MethodSpec { name: "Quotes", yields: false, halves: &[], params: &[], ret: "{ string }" },
         MethodSpec { name: "AttachQuote", yields: false, halves: &[], params: &[ParamSpec { name: "spec", ty: "ComposerQuoteSpec", optional: false }], ret: "()" },
         MethodSpec { name: "SetGhostText", yields: false, halves: &[], params: &[ParamSpec { name: "text", ty: "string", optional: true }, ParamSpec { name: "opts", ty: "GhostTextOptions", optional: true }], ret: "()" },
         MethodSpec { name: "ClearGhostText", yields: false, halves: &[], params: &[], ret: "()" },

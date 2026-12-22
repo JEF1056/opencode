@@ -59,7 +59,7 @@ export const registry = {
   sidebar_multi_select:
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
   side_threads:
-    "Turn /btw into side threads: each question forks the session's current context into a thread you can follow up in, that can read, search and browse but not change files, can hand work to the main session, and stays listed under its session.",
+    "Turn /btw into side threads: each question forks the session's current context into a thread you can follow up in, that is told to read, search and browse rather than change files, can hand work to the main session, and stays listed under its session.",
   env_secrets:
     "Store write-only environment secrets, inject them into shell commands and scrub them from tool output. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=env_secrets or experimental.env_secrets: true.",
 } as const satisfies Record<string, string>

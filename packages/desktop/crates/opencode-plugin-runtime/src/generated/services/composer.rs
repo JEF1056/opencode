@@ -37,6 +37,7 @@ pub const KEY_INSERT_TEXT: Key = Key::new("InsertText");
 pub const KEY_FOCUS: Key = Key::new("Focus");
 pub const KEY_SET_MODEL: Key = Key::new("SetModel");
 pub const KEY_QUOTABLE: Key = Key::new("Quotable");
+pub const KEY_QUOTES: Key = Key::new("Quotes");
 pub const KEY_ATTACH_QUOTE: Key = Key::new("AttachQuote");
 pub const KEY_SET_GHOST_TEXT: Key = Key::new("SetGhostText");
 pub const KEY_CLEAR_GHOST_TEXT: Key = Key::new("ClearGhostText");
@@ -80,6 +81,8 @@ pub trait Service: 'static {
     fn set_model(&self, ctx: &mut HostCtx<'_>, provider_id: String, model_id: String, variant: Option<String>) -> JsResult<()>;
     /// Whether the active composer can currently accept a quote card.
     fn quotable(&self, ctx: &mut HostCtx<'_>) -> JsResult<bool>;
+    /// The prompt text of the quotes currently attached to the composer, in order; empty when none.
+    fn quotes(&self, ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Vec<String>>>;
     /// Attaches a quote card to the active composer.
     fn attach_quote(&self, ctx: &mut HostCtx<'_>, spec: spec::ComposerQuoteSpec) -> JsResult<()>;
     /// Displays inline ghost text in the active composer without shifting layout height. Auto-clears on text edits and hides during IME composition.
@@ -173,85 +176,89 @@ pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, s
         Ok(svc_10.quotable(ctx)?.encode_val(ctx))
     });
     let svc_11 = Rc::clone(&svc);
-    method(ctx, obj, KEY_ATTACH_QUOTE.as_str(), move |ctx, args| {
-        let p0 = arg_decode::<spec::ComposerQuoteSpec>(ctx, args, 0, "ComposerQuoteSpec")?;
-        Ok(svc_11.attach_quote(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_QUOTES.as_str(), move |ctx, _args| {
+        Ok(svc_11.quotes(ctx)?.into_val(ctx))
     });
     let svc_12 = Rc::clone(&svc);
+    method(ctx, obj, KEY_ATTACH_QUOTE.as_str(), move |ctx, args| {
+        let p0 = arg_decode::<spec::ComposerQuoteSpec>(ctx, args, 0, "ComposerQuoteSpec")?;
+        Ok(svc_12.attach_quote(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_13 = Rc::clone(&svc);
     method(ctx, obj, KEY_SET_GHOST_TEXT.as_str(), move |ctx, args| {
         let p0 = arg_opt_str(ctx, args, 0)?;
         let p1 = arg_opt_record::<spec::GhostTextOptions>(ctx, args, 1, "GhostTextOptions")?;
-        Ok(svc_12.set_ghost_text(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_13 = Rc::clone(&svc);
-    method(ctx, obj, KEY_CLEAR_GHOST_TEXT.as_str(), move |ctx, _args| {
-        Ok(svc_13.clear_ghost_text(ctx)?.encode_val(ctx))
+        Ok(svc_13.set_ghost_text(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_14 = Rc::clone(&svc);
-    method(ctx, obj, KEY_FOCUSED.as_str(), move |ctx, _args| {
-        Ok(svc_14.focused(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_CLEAR_GHOST_TEXT.as_str(), move |ctx, _args| {
+        Ok(svc_14.clear_ghost_text(ctx)?.encode_val(ctx))
     });
     let svc_15 = Rc::clone(&svc);
-    method(ctx, obj, KEY_COMPOSING.as_str(), move |ctx, _args| {
-        Ok(svc_15.composing(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_FOCUSED.as_str(), move |ctx, _args| {
+        Ok(svc_15.focused(ctx)?.encode_val(ctx))
     });
     let svc_16 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SET_VARIANT.as_str(), move |ctx, args| {
-        let p0 = arg_opt_str(ctx, args, 0)?;
-        Ok(svc_16.set_variant(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_COMPOSING.as_str(), move |ctx, _args| {
+        Ok(svc_16.composing(ctx)?.encode_val(ctx))
     });
     let svc_17 = Rc::clone(&svc);
-    method(ctx, obj, KEY_DELIVERY.as_str(), move |ctx, _args| {
-        Ok(svc_17.delivery(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_SET_VARIANT.as_str(), move |ctx, args| {
+        let p0 = arg_opt_str(ctx, args, 0)?;
+        Ok(svc_17.set_variant(ctx, p0)?.encode_val(ctx))
     });
     let svc_18 = Rc::clone(&svc);
-    method(ctx, obj, KEY_ATTACH_FILE.as_str(), move |ctx, args| {
-        let p0 = arg_decode::<spec::ComposerFileAttachmentSpec>(ctx, args, 0, "ComposerFileAttachmentSpec")?;
-        Ok(svc_18.attach_file(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_DELIVERY.as_str(), move |ctx, _args| {
+        Ok(svc_18.delivery(ctx)?.encode_val(ctx))
     });
     let svc_19 = Rc::clone(&svc);
-    method(ctx, obj, KEY_ATTACH_NOTE.as_str(), move |ctx, args| {
-        let p0 = arg_decode::<spec::ComposerNoteAttachmentSpec>(ctx, args, 0, "ComposerNoteAttachmentSpec")?;
-        Ok(svc_19.attach_note(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_ATTACH_FILE.as_str(), move |ctx, args| {
+        let p0 = arg_decode::<spec::ComposerFileAttachmentSpec>(ctx, args, 0, "ComposerFileAttachmentSpec")?;
+        Ok(svc_19.attach_file(ctx, p0)?.encode_val(ctx))
     });
     let svc_20 = Rc::clone(&svc);
+    method(ctx, obj, KEY_ATTACH_NOTE.as_str(), move |ctx, args| {
+        let p0 = arg_decode::<spec::ComposerNoteAttachmentSpec>(ctx, args, 0, "ComposerNoteAttachmentSpec")?;
+        Ok(svc_20.attach_note(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_21 = Rc::clone(&svc);
     method(ctx, obj, KEY_UPDATE_ATTACHMENT.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_decode::<spec::ComposerAttachmentPatch>(ctx, args, 1, "ComposerAttachmentPatch")?;
-        Ok(svc_20.update_attachment(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_21 = Rc::clone(&svc);
-    method(ctx, obj, KEY_DETACH_ATTACHMENT.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_21.detach_attachment(ctx, p0)?.encode_val(ctx))
+        Ok(svc_21.update_attachment(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_22 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SEND_ATTACHMENT.as_str(), move |ctx, args| {
+    method(ctx, obj, KEY_DETACH_ATTACHMENT.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_22.send_attachment(ctx, p0)?.encode_val(ctx))
+        Ok(svc_22.detach_attachment(ctx, p0)?.encode_val(ctx))
     });
     let svc_23 = Rc::clone(&svc);
-    method(ctx, obj, KEY_IS_EMPTY.as_str(), move |ctx, _args| {
-        Ok(svc_23.is_empty(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_SEND_ATTACHMENT.as_str(), move |ctx, args| {
+        let p0 = arg_str(ctx, args, 0)?;
+        Ok(svc_23.send_attachment(ctx, p0)?.encode_val(ctx))
     });
     let svc_24 = Rc::clone(&svc);
-    method(ctx, obj, KEY_AGENT.as_str(), move |ctx, _args| {
-        Ok(svc_24.agent(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_IS_EMPTY.as_str(), move |ctx, _args| {
+        Ok(svc_24.is_empty(ctx)?.encode_val(ctx))
     });
     let svc_25 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SET_AGENT.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_25.set_agent(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_AGENT.as_str(), move |ctx, _args| {
+        Ok(svc_25.agent(ctx)?.encode_val(ctx))
     });
     let svc_26 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SELECTION.as_str(), move |ctx, _args| {
-        Ok(svc_26.selection(ctx)?.into_val(ctx))
+    method(ctx, obj, KEY_SET_AGENT.as_str(), move |ctx, args| {
+        let p0 = arg_str(ctx, args, 0)?;
+        Ok(svc_26.set_agent(ctx, p0)?.encode_val(ctx))
     });
     let svc_27 = Rc::clone(&svc);
+    method(ctx, obj, KEY_SELECTION.as_str(), move |ctx, _args| {
+        Ok(svc_27.selection(ctx)?.into_val(ctx))
+    });
+    let svc_28 = Rc::clone(&svc);
     method(ctx, obj, KEY_SET_SELECTION.as_str(), move |ctx, args| {
         let p0 = arg_i64(args, 0)?;
         let p1 = arg_i64(args, 1)?;
-        Ok(svc_27.set_selection(ctx, p0, p1)?.encode_val(ctx))
+        Ok(svc_28.set_selection(ctx, p0, p1)?.encode_val(ctx))
     });
     method(ctx, obj, KEY_REVEAL_CARET.as_str(), move |ctx, _args| {
         Ok(svc.reveal_caret(ctx)?.encode_val(ctx))
