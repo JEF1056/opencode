@@ -192,6 +192,9 @@ fn prompt_field_face(p: &Pal, spec: PromptFieldSpec<'_>) -> El {
         .pt(16.0)
         .pb(8.0)
         .color(p.text)
+        // Break inside overlong tokens (`overflow-wrap: anywhere`, matching `dock/question/shared.rs`)
+        // so unbroken words don't clip past the vertical-only scroller and hide the caret.
+        .wrap_anywhere()
         .w_full()
         .min_h(spec.min_editor_h)
         // Official Desktop snaps composer line-wrap height in
@@ -275,9 +278,12 @@ fn editor_frame(
         .transition(transition)
         .w_full()
         .shrink()
-        .grow(if held { 1.0 } else { 0.0 })
         .children(editor_anchor)
         .child(scrolled);
+    // Only call `.grow(1.0)` while height is held (matching `prompt_viewport_face`): `El::grow(0.0)`
+    // sets `flex-basis: 0`, collapsing the auto-height scroll wrapper to 0 pt once `MinContent`
+    // stops propagating through `Overflow::Scroll`.
+    let editor = if held { editor.grow(1.0) } else { editor };
     match flight.filter(|_| flight_dest) {
         Some(f) => editor
             .matched(format!("{f}/editor"))
