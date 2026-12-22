@@ -775,17 +775,21 @@ pub(in crate::shell::view) fn composer(s: &App, p: &Pal) -> El {
 /// Like [`composer`], mounting the inner prompt pad in `region` so `.matched()` wrappers, chips,
 /// and toolbar stay outside retained regions. `submit_region` is unused: the submit button now
 /// builds inline inside the composer card.
-pub(in crate::shell::view) fn composer_retained(s: &App, p: &Pal, region: &RetainedRegion, _submit_region: &RetainedRegion) -> El {
+pub(in crate::shell::view) fn composer_retained(s: &App, p: &Pal, region: &RetainedRegion, submit_region: &RetainedRegion) -> El {
     let _untracked_attach = super::AttachQueueUntrackedGuard::enter();
+    let is_session = matches!(*rune::Tracked::untracked(&s.route), Route::Session { .. });
     crate::dropzone::composer(session_view::composer::composer_with_region(
         s,
         p,
         region,
+        Some(submit_region),
+        super::multiline_fade_cell(s, is_session),
         |s: &App, cx: &mut rune::Cx<App>| {
             let pal = crate::view::WindowPalette::sync_retained(s, cx);
             session_view::style::set_content_w(session_view::TimelineHost::content_width(s));
             RetainedComposerPalette { _untracked_attach: super::AttachQueueUntrackedGuard::enter(), pal }
         },
+        super::note_submit_rendered,
     ))
 }
 

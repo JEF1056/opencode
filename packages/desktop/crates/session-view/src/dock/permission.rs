@@ -596,7 +596,7 @@ pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin:
     let schedule = automation
         .as_ref()
         .and_then(|job| job.trigger.as_ref())
-        .map(|trigger| s.schedule(trigger));
+        .map(|trigger| s.dock_automation_schedule(trigger));
     let code = automation.as_ref().map(|job| job.code.as_str()).filter(|code| !code.trim().is_empty());
     let source = match input.as_deref() {
         _ if code.is_some() => Some(t!("rune.permission.script").to_owned()),
@@ -609,29 +609,29 @@ pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin:
     let (title, lines, mut said) = build_permission_details(
         &action, who, message, input.as_deref(), expanded, resources, automation.as_deref(), schedule,
     );
-    let limit = s.pane_h().map_or(PATTERNS_MAX_H, |h| (h * 0.4).min(PATTERNS_MAX_H));
+    let limit = s.dock_pane_h().map_or(PATTERNS_MAX_H, |h| (h * 0.4).min(PATTERNS_MAX_H));
     let script = code.filter(|_| expanded).map(|code| {
         said.push_str(". ");
         said.push_str(code);
         let vp = col().w_full().max_h(limit * 0.75).scroll_edge_fade(12.0);
         let body = detail_row(p, &action, lines.len(), code.to_owned(), Detail::Code);
-        s.build_scroller(p, "permission-script", vp, body)
+        crate::scroller::scroller("permission-script").always_visible().build::<S>(p, vp, body)
     });
     let details = (!lines.is_empty()).then(|| {
         let height = if script.is_some() { limit.min(PATTERNS_MAX_H * 0.5) } else { limit };
         let (vp, list) = permission_patterns_list(p, &action, lines, height);
-        let scroll = s.build_scroller(p, "permission-patterns", vp, list);
+        let scroll = crate::scroller::scroller("permission-patterns").always_visible().build::<S>(p, vp, list);
         col().key(format!("permission-{id}")).w_full().transition(face_transition(s.knobs())).child(scroll)
     });
-    let live = !s.busy(&id);
-    let bound = s.capture_bound(&id, &session);
+    let live = !s.dock_busy(&id);
+    let bound = ops::bound_capture(s, &id, &session);
     s.dock().set_rendered(Some(super::RenderedDock {
         kind: super::DockKind::Permission,
         bound: std::rc::Rc::clone(&bound),
     }));
     let answer = |key: &str, label: &str, variant: Variant, decision: &'static str| {
         let b = button(p, key, label, variant, None, live);
-        if live { s.wire_answer(b, std::rc::Rc::clone(&bound), decision) } else { b }
+        if live { let bnd = std::rc::Rc::clone(&bound); b.on_press(move |s: &mut S, tx: &mut Tx| { if ops::perm_matches_bound(s, &bnd) { decide(s, &bnd.id, decision, tx); } }) } else { b }
     };
     let deny = answer("perm-deny", t!("ui.permission.deny"), Variant::Neutral, "reject");
     let approve = if !can_save {
@@ -641,7 +641,7 @@ pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin:
         let main = answer("perm-always", t!("ui.permission.allowAlways"), Variant::Submit, "always");
         let mut arrow = permission_split_arrow(p, live);
         if live {
-            arrow = s.permission_menu(&id, arrow);
+            arrow = s.dock_permission_menu(&id, arrow);
         }
         permission_split_row(p, main, arrow)
     };
@@ -655,7 +655,7 @@ pub fn card<S: DockHost>(s: &S, p: &Pal, request: Pending, total: usize, origin:
         if !live {
             return button.disabled(true).focusable(false);
         }
-        s.wire_details(button.focus_default(p).hover(p.hover).press(p.pressed), bound)
+        if live { let bnd = std::rc::Rc::clone(&bound); button.focus_default(p).hover(p.hover).press(p.pressed).on_press(move |s: &mut S, tx: &mut Tx| { if ops::perm_matches_bound(s, &bnd) { step(&mut s.dock_mut().permission, QueueEvent::ToggleDetails); tx.animated(); } }) } else { button.focus_default(p).hover(p.hover).press(p.pressed) }
     });
     // Keep the entire permission identifier visible, even in a narrow pane.
     let heading = match input.as_deref() {

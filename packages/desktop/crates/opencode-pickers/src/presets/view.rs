@@ -12,10 +12,7 @@ use opencode_ui::style::UI;
 use rune::{Align, Color, El, KeyPlatform, Spring, TextStyle, Transition, Tx, col, el, icon, row, text};
 
 use super::actions::ops as preset_ops;
-use super::state::{
-    Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_model_inner, current_preset,
-    current_preset_inner, entries, integration_of,
-};
+use super::state::{Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_model_inner, current_preset, integration_of};
 use super::{BOLT, CLOCK, Offer, Speed, bolts_of, maker_of, provider_display_name, speed_name};
 use crate::{Kind, PickerHost, Pickers, menu};
 
@@ -81,6 +78,10 @@ pub(super) fn speed_icon(p: &Pal, bolts: u8) -> El {
             .child(bolt())
             .child(bolt().ml(BOLT_OFFSET - SPEED_SIZE)),
     }
+}
+
+fn trigger_account(model: &Model) -> Option<&'static str> {
+    (model.provider() == "claude-agent").then_some("Claude Agent")
 }
 
 fn speed_mark(p: &Pal, speed: &str, bolts: u8) -> El {
@@ -183,7 +184,7 @@ pub(crate) fn trigger_for<S: PickerHost>(s: &S, p: &Pal, sel: &opencode_kit::mod
     if let (Some(item), Some(sp)) = (item, cur.as_ref().and_then(|c| c.speed.as_deref())) {
         let offered = pk.speeds_for(&item.key);
         crate::view::push_label_part(&mut current, &speed_name(Some(sp)));
-        words = words.child(speed_mark(p, sp, &offered));
+        words = words.child(speed_mark(p, sp, bolts_of(sp, &offered)));
     }
     // Fold the account with the chevron before the model name has to truncate.
     if chevron && let Some(account) = item.and_then(trigger_account) {

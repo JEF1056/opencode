@@ -760,6 +760,7 @@ mod picker_ops {
         fn picker_current(&self, kind: Kind) -> String;
         fn picker_items(&self) -> PickerItems;
         fn project_lead(&self, p: &Pal, key: &str, label: &str) -> Option<El>;
+        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str>;
         fn surface(&self, p: &Pal, kind: Kind) -> El;
         fn option(&self, p: &Pal, opt: Opt, key: String) -> El;
     }
@@ -773,6 +774,7 @@ mod picker_ops {
         fn picker_current(&self, kind: Kind) -> String { <S as PickerHost>::picker_current(self, kind) }
         fn picker_items(&self) -> PickerItems { <S as PickerHost>::picker_items(self) }
         fn project_lead(&self, p: &Pal, key: &str, label: &str) -> Option<El> { self.picker_project_lead(p, key, label) }
+        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> { <S as PickerHost>::picker_anchor(self, kind) }
         fn surface(&self, p: &Pal, kind: Kind) -> El {
             pop::surface::<S>(p, MENU, format!("picker-{}", kind.key()), kind.choose_label())
                 .on_key(|s: &mut S, ev, tx| s.picker_key(ev, tx))

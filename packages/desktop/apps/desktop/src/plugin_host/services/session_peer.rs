@@ -39,6 +39,32 @@ pub fn resolve_server_key(key: &str) -> ServerKey {
 
 /// Returns `None` when a remote plugin asks for a server other than its `origin`; otherwise
 /// returns the resolved target key (`Some(None)` means the caller's active server).
+pub(crate) fn origin_matches_key(origin: &str, key: &ServerKey) -> bool {
+    let norm = origin.trim_end_matches('/');
+    if key.is_sidecar() {
+        crate::servers::runtime::own_server().is_some_and(|s| s.base.trim_end_matches('/') == norm)
+    } else {
+        key.as_str().trim_end_matches('/') == norm
+    }
+}
+
+pub(super) fn origin_server_key(origin: &str) -> ServerKey {
+    if origin_matches_key(origin, &ServerKey::sidecar()) {
+        ServerKey::sidecar()
+    } else {
+        resolve_server_key(origin.trim_end_matches('/'))
+    }
+}
+
+pub(super) fn scoped_event_filter(origin: Option<&str>, options: Option<spec::ServerEventOptions>) -> JsResult<Option<String>> {
+    let req = options.and_then(|o| o.server.filter(|s| !s.is_empty()).or_else(|| (o.all_servers == Some(true)).then(|| "*".to_owned())));
+    let Some(origin) = origin else { return Ok(req); };
+    if scoped_server_key(Some(origin), req.as_deref()).is_none() {
+        return Err(super::JsError::runtime("Remote plugin cannot subscribe to events from another server"));
+    }
+    Ok(Some(if origin_matches_key(origin, &ServerKey::sidecar()) { opencode_kit::servers::ServerScope::LOCAL.to_owned() } else { origin.trim_end_matches('/').to_owned() }))
+}
+
 pub(super) fn scoped_server_key(origin: Option<&str>, requested: Option<&str>) -> Option<Option<ServerKey>> {
     let Some(origin) = origin else {
         return Some(requested.map(resolve_server_key));

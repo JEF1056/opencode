@@ -161,6 +161,7 @@ struct PromptFieldSpec<'a> {
     min_editor_h: f32,
     shell: bool,
     assistive: bool,
+    active_popup: Option<&'static str>,
     active_option: Option<String>,
     placeholder: (String, Color),
     spellcheck: bool,
@@ -585,4 +586,81 @@ fn composer_build<S: ComposerHost>(
         None => col(),
     };
     build::composer_build_inner(s, p, scope, multiline_fade, &mut pad_fn, &mut submit_fn)
+}
+
+/// A second composer in the same window. It owns its draft and toolbar, but uses
+/// the same field, scroll, submit control and card as the routed conversation.
+pub struct Embedded<'a, S> {
+    pub edit: &'a rune::TextEdit,
+    pub access: for<'b> fn(&'b mut S, &str) -> Option<&'b mut rune::TextEdit>,
+    pub submit: fn(&mut S, &str, bool, &mut rune::Tx),
+    pub busy: bool,
+    pub submitting: bool,
+    pub placeholder: String,
+    pub toolbar: Vec<El>,
+}
+
+pub fn embedded<S: ComposerHost>(s: &S, p: &Pal, scope: &str, mut input: Embedded<'_, S>) -> El {
+    let edit = input.edit;
+    let access = input.access;
+    let submit = input.submit;
+    let placeholder = std::mem::take(&mut input.placeholder);
+    let toolbar = std::mem::take(&mut input.toolbar);
+    let submitting = input.submitting;
+    let font = crate::style::bubble_font(p.dark);
+    let min_editor_h = editor_min_h(font);
+    let id = scope.to_owned();
+    let target = id.clone();
+    let submit_target = scope.to_owned();
+    let prompt = prompt_field_face(
+        p,
+        PromptFieldSpec {
+            edit,
+            prompt_font: font,
+            min_editor_h,
+            shell: false,
+            assistive: true,
+            active_popup: None,
+            active_option: None,
+            placeholder: (placeholder, p.faint),
+            spellcheck: s.composer_spellcheck(),
+        },
+    )
+    .key(format!("prompt-{scope}"))
+    .field_menu(field_menu::build::<S>, field_menu::pick::<S>)
+    .on_edit_opt(move |s: &mut S| access(s, &id))
+    .on_submit(move |s: &mut S, tx: &mut rune::Tx| {
+        if !tx.key_repeat() {
+            submit(s, &target, false, tx);
+        }
+    });
+    let pad = prompt_pad_frame(p, prompt, prompt_multiline(edit, scope, min_editor_h), None, edit.text.is_empty());
+    let scrolled = crate::scroller::scroller(format!("editor-scroll-{scope}"))
+        .bar(crate::scroller::Bar::Styled(crate::scroller::native_bar(p)))
+        .build::<S>(p, prompt_viewport_face(false, false), pad);
+    let face_tr = s.composer_face_transition();
+    let editor = editor_frame(face_tr, false, None, false, min_editor_h, scrolled);
+    let live = !submitting;
+    let submit_btn = submit_button_face(p, false, false, live);
+    let submit_btn = if live {
+        submit_btn.on_press(move |s: &mut S, tx: &mut rune::Tx| submit(s, &submit_target, false, tx))
+    } else {
+        submit_btn
+    };
+    let toolbar_el = toolbar_frame(face_tr, None, toolbar, Vec::new(), Some(submit_btn));
+    let box_el = composer_box_shell(
+        p,
+        ComposerBoxSpec {
+            scope,
+            docked: false,
+            shell: false,
+            min_editor_h,
+            has_face: false,
+            face_bare: false,
+            border_underlay: false,
+            flight: None,
+            held: None,
+        },
+    );
+    finish_composer_box(box_el, None, None, editor, Some(toolbar_el), None)
 }

@@ -278,6 +278,7 @@ pub(super) fn composer_build_inner(
                 s.composer_before_editor(p),
                 editor,
                 toolbar,
+                None,
             ))
         }
     }
