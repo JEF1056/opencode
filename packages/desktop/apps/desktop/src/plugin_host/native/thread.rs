@@ -188,7 +188,7 @@ pub(crate) fn view(s: &App, p: &Pal, parent: &str, id: &str, width: f32, tip: El
             placeholder: crate::plugin_host::sources::builtin_message("btw", opencode_i18n::locale().id(), "thread.followUp")
                 .unwrap_or(opencode_i18n::t!("ui.promptInput.label")).to_owned(),
         });
-        dock = dock.child(tip).child(card);
+        dock = dock.child(tip.max_w(session_view::style::dock_w())).child(card);
     }
     body.child(timeline).child(dock)
 }

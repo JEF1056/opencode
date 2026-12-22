@@ -29,6 +29,7 @@ use crate::surfaces::split::{ActionOrigin, reload_browser_page, toast_load_failu
 const COPY_SELECTION: &str = "selection-copy";
 const COPY_MESSAGE: &str = "message-copy";
 const QUOTE_SELECTION: &str = "selection-quote";
+const BTW_SELECTION: &str = "selection-btw";
 const PLUGIN_MSG_PREFIX: &str = "plugin-msg:";
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 const IMAGE_RETRY: &str = "image-split-retry";
@@ -221,7 +222,8 @@ pub fn menu(s: &App, at: &MenuAt) -> Option<Menu> {
     if let Some(selected) = selected.as_deref() {
         menu = menu
             .item(Item::new(COPY_SELECTION, opencode_i18n::t!("ui.message.copy")).icon(&ic::OUTLINE_COPY))
-            .item(Item::new(QUOTE_SELECTION, opencode_i18n::t!("rune.message.quote")).icon(&crate::quote::OUTLINE_QUOTE).enabled(crate::quote::can_quote(s, selected)));
+            .item(Item::new(QUOTE_SELECTION, opencode_i18n::t!("rune.message.quote")).icon(&crate::quote::OUTLINE_QUOTE).enabled(crate::quote::can_quote(s, selected)))
+            .item(Item::new(BTW_SELECTION, opencode_i18n::t!("rune.message.btw")).icon(&crate::quote::OUTLINE_QUOTE).enabled(crate::quote::can_quote(s, selected)));
         any = true;
     }
     let touch_copy = session_view::style::touch_controls()
@@ -395,6 +397,13 @@ pub(super) fn show_with(s: &mut App, at: MenuAt, anchor: PopupAnchor, drawn: boo
                 if !reload_browser_page() {
                     toast_load_failure(s, IMAGE_SURFACE, true);
                 }
+            }
+            BTW_SELECTION => {
+                if let Some(text) = &selected {
+                    crate::quote::quote_selected(s, text, tx);
+                }
+                // The btw plugin picks the just-attached quote up as the thread's question.
+                crate::plugin_host::commands::run(s, "btw.ask", None, tx);
             }
             _ => {
                 if let Some(d) = &at.image

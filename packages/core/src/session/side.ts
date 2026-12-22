@@ -28,7 +28,7 @@ export const refused = (action: string, resources: ReadonlyArray<string>) =>
   action === "edit" || (action === "subagent" && resources.some((agent) => agent !== "explore"))
 
 export const refusal =
-  "This is a /btw side thread, which can't change files or start agents other than explore. Describe the change instead, or call handoff to ask the main agent to make it."
+  "This is a /btw side thread: edit, write and patch calls fail here, and only the explore agent can be delegated to. Describe the change instead, or call handoff to ask the main agent to make it."
 
 /** The thread's title: its first question on one line. */
 export const title = (question: string) => {
