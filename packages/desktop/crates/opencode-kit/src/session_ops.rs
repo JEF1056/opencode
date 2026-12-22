@@ -415,10 +415,10 @@ impl Server {
 
     /// SSE activity can trigger an individual read even for sessions excluded from
     /// the index. An older server without the experimental endpoint only has ordinary forks.
-    pub(crate) fn listed_session(&self, id: &str) -> Result<Option<SessionInfo>, WireError> {
-        let info = self.fetch_session(id)?;
+    pub(crate) async fn listed_session(&self, id: &str) -> Result<Option<SessionInfo>, WireError> {
+        let info = self.fetch_session(id).await?;
         if info.fork_source().is_some() {
-            match self.get(&format!("/api/experimental/session/{}/side/metadata", encode_component(id))) {
+            match self.get_within(&format!("/api/experimental/session/{}/side/metadata", encode_component(id)), SESSION_GET_TIMEOUT).await {
                 Ok(meta) if meta["data"]["mainSessionID"].is_string() => return Ok(None),
                 Err(e) if e.status() != Some(404) => return Err(e),
                 _ => {}
