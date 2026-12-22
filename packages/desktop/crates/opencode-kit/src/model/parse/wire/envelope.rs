@@ -148,8 +148,8 @@ fn visit_env_map<'de, A: MapAccess<'de>>(
             return Ok(None);
         }
         let kind = match ty.as_deref() {
-            Some("synthetic") if extra.as_ref().is_some_and(|fields|
-                fields.get("metadata").is_some_and(|m| m["notice"] == "side-thread")
+            Some("synthetic") if metadata_raw.is_some_and(|raw|
+                serde_json::from_str::<Value>(raw.get()).is_ok_and(|m| m["notice"] == "side-thread")
             ) => MessageStubKind::SideThread,
             Some("assistant") => MessageStubKind::Assistant,
             Some("user" | "shell") => MessageStubKind::Prompt,
