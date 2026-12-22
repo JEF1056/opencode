@@ -11,8 +11,8 @@ use crate::App;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::Overlay;
 use crate::plugin_host::{
-    bump, dialog_view_in, dormant, has_running_slot, has_slot, memory, popover_view, requests,
-    runtime, services, trust_dialog, ui, window_overlay_slots,
+    bump, dialog_view_in, dormant, has_running_slot, has_slot, memory, native, popover_view,
+    requests, runtime, services, trust_dialog, ui, window_overlay_slots,
 };
 
 /// Esc closes the open plugin popover (stepping back from Site settings view 2 to view 1 first).
