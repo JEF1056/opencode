@@ -1,5 +1,6 @@
 export * as SessionSide from "./side.js"
 
+import type { Model } from "@opencode/schema/model"
 import type { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
 
@@ -61,4 +62,6 @@ export const handoffDescription = (message: string) => `/btw · ${title(message)
 export interface CreateInput {
   readonly sessionID: SessionSchema.ID
   readonly question: string
+  /** The model the thread runs on; the parent's model when omitted. */
+  readonly model?: Model.Ref
 }

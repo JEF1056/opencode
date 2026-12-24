@@ -455,6 +455,8 @@ const layer = Layer.effect(
       createSide: Effect.fn("Session.createSide")(function* (input) {
         const thread = yield* fork({ sessionID: input.sessionID }, true)
         yield* result.rename({ sessionID: thread.id, title: SessionSide.title(input.question) })
+        // A side thread runs on its own model; set it before the first prompt so the question lands on it.
+        if (input.model) yield* result.switchModel({ sessionID: thread.id, model: input.model })
         yield* result.synthetic({
           sessionID: thread.id,
           text: SessionSide.notice,

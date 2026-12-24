@@ -4624,7 +4624,11 @@ export type ExperimentalSessionExportInput = { readonly sessionID: string; reado
 
 export type ExperimentalSessionExportOutput = { data: SessionTransferData }["data"]
 
-export type ExperimentalSessionSideCreateInput = { readonly sessionID: string; readonly question: string }
+export type ExperimentalSessionSideCreateInput = {
+  readonly sessionID: string
+  readonly question: string
+  readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } | null | undefined
+}
 
 export type ExperimentalSessionSideCreateOutput = { data: SessionInfo }["data"]
 

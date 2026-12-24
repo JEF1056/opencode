@@ -115,7 +115,7 @@ view.highlights = function (i18n, v, input) {
         ];
         if (feature.description) {
             itemChildren.push(
-                ui.text(feature.description, {
+                ui.text(feature.description || "", {
                     key: `release-desc-${i + 1}`,
                     size: 13,
                     weight: "regular",

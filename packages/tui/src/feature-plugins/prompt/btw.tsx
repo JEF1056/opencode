@@ -69,8 +69,16 @@ export default Plugin.define({
         // A thread is a fork of the session's current context, opened in place of the timeline.
         const ask = async (sessionID: string, question: string) => {
           setPending((count) => count + 1)
+          // Start the thread on the composer's selected model, so /btw can run on a model the main session isn't using.
+          const selection = context.ui.model.current()
           await context.client.experimental.session.side
-            .create({ sessionID, question })
+            .create({
+              sessionID,
+              question,
+              ...(selection
+                ? { model: { providerID: selection.providerID, id: selection.modelID, variant: selection.variant } }
+                : {}),
+            })
             .then((thread) => {
               // Known before navigating, so its session's tab stays selected instead of a new tab opening.
               data.session.rememberSide(sessionID, thread)

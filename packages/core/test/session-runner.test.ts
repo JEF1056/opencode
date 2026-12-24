@@ -1977,6 +1977,25 @@ describe("SessionRunnerLLM", () => {
   )
 
   scenario(
+    "a side thread starts on the model passed to createSide, not the parent's",
+    function* (s) {
+      yield* s.runPrompt("First question")
+      const before = s.requests.length
+      const thread = yield* s.session.createSide({
+        sessionID,
+        question: "Side question",
+        model: Model.Ref.make({ id: Model.ID.make("replacement"), providerID: Provider.ID.make("fake") }),
+      })
+      yield* s.session.wait(thread.id)
+      const side = s.requests[before]
+      if (!side) throw new Error("Expected a side request")
+
+      expect(thread.model?.id).toBe(Model.ID.make("replacement"))
+      expect(side.model).toBe(replacementModel)
+    },
+  )
+
+  scenario(
     "restores installed native context with auto disabled and preserves it across fork and revert",
     function* (s) {
       const compaction = yield* SessionCompaction.Service

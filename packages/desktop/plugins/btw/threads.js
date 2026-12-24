@@ -24,9 +24,11 @@ module.exports.create = function (ctx, env, unread) {
         Toast.Error(t("requestFailed"), result.json?.message || result.error);
     }
 
-    async function ask(session, question) {
+    async function ask(session, question, model) {
         if (!question) return open(session.id);
-        const result = await Server.RequestAsync("POST", path(session.id), { question }, { server: session.serverId });
+        // Start the thread on the composer's model so /btw can run on a model the main session isn't using.
+        const body = model ? { question, model } : { question };
+        const result = await Server.RequestAsync("POST", path(session.id), body, { server: session.serverId });
         if (!result.ok) return failed(result);
         Server.Invalidate(path(session.id));
         open(session.id, result.json.data);

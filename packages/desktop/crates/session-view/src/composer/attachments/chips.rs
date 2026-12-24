@@ -90,6 +90,11 @@ pub fn chips<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
     chips_inner(s, p)
 }
 
+/// The chip row the wasm split-chunk hook calls once `attachment_chips` loads.
+fn chips_impl<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
+    chips_inner(s, p)
+}
+
 #[inline(never)]
 fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
     let quotes = s.quote_chips(p);
@@ -98,8 +103,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
     let paths = s.path_attachments();
     let uploading = s.uploading();
     if quotes.is_empty() && secrets.is_empty() && files.is_empty() && paths.is_empty() && uploading.is_empty() {
-        FADE_LEFT.with(|o| o.set(0.0));
-        FADE_RIGHT.with(|o| o.set(0.0));
+        reset_fades();
         return None;
     }
     let active_att = s.active_attachment();
@@ -218,6 +222,12 @@ thread_local! {
     /// Whether chips hide under the strip's left and right edges: one composer shows at a time.
     static FADE_LEFT: Live<f32> = Live::new(0.0);
     static FADE_RIGHT: Live<f32> = Live::new(0.0);
+}
+
+/// Clears the strip-edge fades when no chips are showing.
+fn reset_fades() {
+    FADE_LEFT.with(|o| o.set(0.0));
+    FADE_RIGHT.with(|o| o.set(0.0));
 }
 
 /// The round button on a chip's corner that shows on hover, for a chip `w` wide.
