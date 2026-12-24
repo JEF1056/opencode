@@ -3139,6 +3139,7 @@ pub type ExperimentalSessionExportOutput = SessionTransferData;
 pub struct ExperimentalSessionSideCreateInput {
     pub session_id: SessionID,
     pub question: String,
+    pub model: Option<Option<ModelRef>>,
 }
 
 /// Output of `Client::experimental_session_side_create`.

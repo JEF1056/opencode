@@ -479,7 +479,7 @@ function create(deps) {
                 directory: session.directory,
             });
             if (flags.json?.data?.side_threads) {
-                return threads.ask(session, question);
+                return threads.ask(session, question, model);
             }
             if (!flags.ok && flags.status !== 404) {
                 Toast.Error(I18n.T("requestFailed"), flags.error);

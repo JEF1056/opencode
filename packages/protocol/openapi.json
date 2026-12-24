@@ -1957,6 +1957,17 @@
                   "question": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Model.Ref"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The model the thread runs on. Defaults to the session's model."
                   }
                 },
                 "required": ["question"],

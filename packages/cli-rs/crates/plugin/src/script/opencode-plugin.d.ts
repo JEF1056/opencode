@@ -5468,6 +5468,7 @@ declare module "opencode:plugin" {
           create: (input: {
             sessionID: string
             question: string
+            model?: ModelRef | null
           }) => Promise<SessionInfo>
           list: (input: {
             sessionID: string

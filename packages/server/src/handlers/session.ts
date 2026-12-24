@@ -278,17 +278,19 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.side.create",
         Effect.fnUntraced(function* (ctx) {
           return {
-            data: yield* session.createSide({ sessionID: ctx.params.sessionID, question: ctx.payload.question }).pipe(
-              Effect.catchIf(
-                (error) => error._tag !== "Session.NotFoundError",
-                (error) =>
-                  new InvalidRequestError({
-                    message: error.message,
-                    ...(error._tag === "Session.ForkEmptyError" ? { kind: "empty_session" } : {}),
-                  }),
+            data: yield* session
+              .createSide({ sessionID: ctx.params.sessionID, question: ctx.payload.question, model: ctx.payload.model })
+              .pipe(
+                Effect.catchIf(
+                  (error) => error._tag !== "Session.NotFoundError",
+                  (error) =>
+                    new InvalidRequestError({
+                      message: error.message,
+                      ...(error._tag === "Session.ForkEmptyError" ? { kind: "empty_session" } : {}),
+                    }),
+                ),
+                Effect.catchTag("Session.NotFoundError", missingSession),
               ),
-              Effect.catchTag("Session.NotFoundError", missingSession),
-            ),
           }
         }),
       )

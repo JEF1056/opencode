@@ -226,8 +226,16 @@ export default Plugin.define({
         // A thread is a fork of the session's current context, opened in the session's side panel.
         const ask = async (sessionID: string, question: string) => {
           setPending((count) => count + 1)
+          // Start the thread on the composer's selected model, so /btw can run on a model the main session isn't using.
+          const selection = context.ui.model.current()
           await context.client.experimental.session.side
-            .create({ sessionID, question })
+            .create({
+              sessionID,
+              question,
+              ...(selection
+                ? { model: { providerID: selection.providerID, id: selection.modelID, variant: selection.variant } }
+                : {}),
+            })
             .then((thread) => {
               data.session.rememberSide(sessionID, thread)
               const route = context.ui.router.current()
