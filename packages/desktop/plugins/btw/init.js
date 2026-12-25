@@ -153,6 +153,47 @@ module.exports = plugin.defineWindow((ctx) => {
         return [s, s.agent, model];
     }
 
+    // Resolves the session owning chat `id`: this session, else the nearest ancestor that asked it
+    // (a /btw tab anchored to its strip root across subagent navigation). Mirrors the controller's
+    // owner for the one-shot path; its cross-server fallback needs Tabs/Servers this path lacks.
+    const hasOwn = Object.prototype.hasOwnProperty;
+    const MAX_PARENT_HOPS = 32;
+    const owners = Object.create(null);
+    function rememberOwner(id, sid) {
+        if (id && sid && !hasOwn.call(owners, id)) {
+            owners[id] = sid;
+        }
+    }
+    function owner(session, id) {
+        if (!session || !id) {
+            return session;
+        }
+        if (hasOwn.call(owners, id)) {
+            return owners[id];
+        }
+        if (machine.tab(state, saved(session), session, id) != null) {
+            rememberOwner(id, session);
+            return session;
+        }
+        const checked = Object.create(null);
+        checked[session] = true;
+        let cur = session;
+        for (let i = 0; i < MAX_PARENT_HOPS && cur; i++) {
+            const info = Sessions.Get(cur);
+            const parent = info && info.parentId ? info.parentId : "";
+            if (!parent || hasOwn.call(checked, parent)) {
+                break;
+            }
+            checked[parent] = true;
+            cur = parent;
+            if (machine.tab(state, saved(cur), cur, id) != null) {
+                rememberOwner(id, cur);
+                return cur;
+            }
+        }
+        return session;
+    }
+
     const env = {
         I18n,
         Models: ctx.GetService("Models"),
@@ -160,6 +201,7 @@ module.exports = plugin.defineWindow((ctx) => {
         System,
         state,
         saved,
+        owner,
         copied: {},
         refresh,
         unread: (session, id) => unread[`${session}\n${id}`] === true,
