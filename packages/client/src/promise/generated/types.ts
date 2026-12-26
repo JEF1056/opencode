@@ -5150,7 +5150,9 @@ export type PermissionReplyInput = {
   readonly sessionID: string
   readonly requestID: string
   readonly decision: "once" | "always" | "reject"
-  readonly message?: string | undefined
+  readonly message?: string | null | undefined
+  readonly action?: string | null | undefined
+  readonly save?: ReadonlyArray<string> | undefined
 }
 
 export type PermissionReplyOutput = void

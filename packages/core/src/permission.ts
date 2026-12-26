@@ -57,6 +57,10 @@ export interface ReplyInput {
   readonly requestID: ID
   readonly reply: Reply
   readonly message?: string
+  // For an "always" reply to a request that no longer exists (e.g. after a restart), the client's copy of the
+  // request supplies what to persist.
+  readonly action?: string
+  readonly save?: readonly string[]
 }
 
 export interface AskResult {
@@ -404,7 +408,15 @@ const layer = Layer.effect(
       Effect.uninterruptible(
         Effect.gen(function* () {
           const existing = pending.get(input.requestID)
-          if (!existing) return yield* new NotFoundError({ requestID: input.requestID })
+          if (!existing) {
+            // A stale "always" (e.g. the Location restarted before the reply landed) still persists the grant
+            // from the client's copy of the request, so the user is not re-asked.
+            if (input.reply === "always" && input.action && input.save?.length) {
+              yield* saved.add({ projectID: location.project.id, action: input.action, resources: input.save })
+              return
+            }
+            return yield* new NotFoundError({ requestID: input.requestID })
+          }
           yield* bus.publish(Permission.Event.Replied, {
             sessionID: existing.request.sessionID,
             requestID: existing.request.id,

@@ -1024,6 +1024,34 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("persists an always grant for a request that no longer exists, as after a restart", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      const asked = yield* Deferred.make<Permission.Request>()
+      const bus = yield* Bus.Service
+      const unsubscribe = yield* bus.listen((event) =>
+        event.type === Permission.Event.Asked.type
+          ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+          : Effect.void,
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const fiber = yield* service.assert(assertion({ save: ["src/*"] })).pipe(Effect.forkScoped)
+      const request = yield* Deferred.await(asked)
+      // Settle it with "once" so it leaves the in-memory pending set, the way a Location restart would.
+      yield* service.reply({ requestID: request.id, reply: "once" })
+      yield* Fiber.join(fiber)
+
+      // A stale "always" from the client's copy of the request still persists the grant.
+      yield* service.reply({ requestID: request.id, reply: "always", action: request.action, save: ["src/*"] })
+
+      const saved = yield* PermissionSaved.Service
+      expect(yield* saved.list()).toMatchObject([
+        { projectID: Project.ID.global, action: "read", resource: "src/*" },
+      ])
+    }),
+  )
+
   it.effect("edits saved approvals and enforces the edited rule", () =>
     Effect.gen(function* () {
       yield* setup()

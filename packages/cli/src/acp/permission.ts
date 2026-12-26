@@ -74,10 +74,18 @@ export const ask = Effect.fnUntraced(function* (input: Input) {
 })
 
 export function respond(input: Input, decision: Permission.Reply) {
-  return input.client.permission.reply({ sessionID: input.sessionID, requestID: input.event.data.id, decision }).pipe(
-    Effect.catchTag("PermissionNotFoundError", () => Effect.void),
-    Effect.catch(ACPClient.classify),
-  )
+  return input.client.permission
+    .reply({
+      sessionID: input.sessionID,
+      requestID: input.event.data.id,
+      decision,
+      // An "always" for a request that vanished (e.g. a restart) still persists from the client's copy.
+      ...(decision === "always" ? { action: input.event.data.action, save: input.event.data.save } : {}),
+    })
+    .pipe(
+      Effect.catchTag("PermissionNotFoundError", () => Effect.void),
+      Effect.catch(ACPClient.classify),
+    )
 }
 
 export const withCompletedDiffs = Effect.fnUntraced(function* (

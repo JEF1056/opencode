@@ -8550,7 +8550,9 @@ pub struct PermissionReplyInput {
     pub session_id: SessionID,
     pub request_id: PermissionID,
     pub decision: PermissionReply,
-    pub message: Option<String>,
+    pub message: Option<Option<String>>,
+    pub action: Option<Option<String>>,
+    pub save: Option<Vec<String>>,
 }
 
 /// Input of `Client::file_read`.

@@ -136,7 +136,14 @@ export function PermissionPrompt(props: { request: PermissionRequest; directory?
 
   function reply(value: PermissionReply, message?: string) {
     void data.session.permission
-      .reply({ sessionID: props.request.sessionID, requestID: props.request.id, decision: value, message })
+      .reply({
+        sessionID: props.request.sessionID,
+        requestID: props.request.id,
+        decision: value,
+        message,
+        // An "always" for a request that vanished (e.g. a restart) still persists from the client's copy.
+        ...(value === "always" ? { action: props.request.action, save: props.request.save } : {}),
+      })
       .catch((error: unknown) => toast.error(error))
   }
 
