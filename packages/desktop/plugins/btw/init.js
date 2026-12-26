@@ -35,6 +35,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 Tabs,
                 Server,
                 Layout,
+                Composer,
                 System,
                 Toast,
                 Models,

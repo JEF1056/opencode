@@ -20,6 +20,7 @@ function create(deps) {
     const Tabs = deps.Tabs;
     const Server = deps.Server;
     const Layout = deps.Layout;
+    const Composer = deps.Composer;
     const System = deps.System;
     const Toast = deps.Toast;
     const Models = deps.Models;
@@ -412,9 +413,20 @@ function create(deps) {
         return [s, s.agent, model];
     }
 
-    // The routed session's agent and model, as the app has them.
+    // The routed session's agent and the main thread's picker model, so /btw starts on the
+    // model the user has picked, not the session's durable model (which only updates on send).
     function routed() {
-        return sessionMeta(Sessions.Routed());
+        const s = Sessions.Routed();
+        if (s == null || s.id === "") {
+            return [null, null, null];
+        }
+        const picked = Composer.Model();
+        const model = picked
+            ? { providerID: picked.providerId, id: picked.modelId, ...(picked.variant ? { variant: picked.variant } : {}) }
+            : s.modelId && s.modelId !== ""
+              ? { providerID: s.providerId || "", id: s.modelId, variant: s.variant }
+              : null;
+        return [s, s.agent, model];
     }
 
     const env = {

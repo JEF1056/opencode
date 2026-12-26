@@ -21,7 +21,7 @@ use crate::{Effort, Kind, PickerHost, Pickers, Selection, menu};
 pub(in super::super) trait PresetOps: 'static {
     fn pickers(&self) -> &Pickers;
     fn pickers_mut(&mut self) -> &mut Pickers;
-    fn selection(&self) -> Selection;
+    fn picker_selection(&self) -> Selection;
     fn commit_selection(&mut self, selected: Selection, kind: Kind);
     fn close_picker_with(&mut self, reason: menu::CloseReason, tx: &mut Tx);
     fn recent_at_open(&self) -> Vec<String>;
@@ -39,7 +39,7 @@ impl<S: PickerHost> PresetOps for S {
         <S as PickerHost>::pickers_mut(self)
     }
 
-    fn selection(&self) -> Selection {
+    fn picker_selection(&self) -> Selection {
         <S as PickerHost>::picker_selection(self)
     }
 
@@ -62,30 +62,30 @@ impl<S: PickerHost> PresetOps for S {
 
 #[inline(never)]
 pub(in super::super) fn current_model(s: &dyn PresetOps) -> Option<&Model> {
-    current_model_inner(s.pickers(), &s.selection().model)
+    current_model_inner(s.pickers(), &s.picker_selection().model)
 }
 
 #[inline(never)]
 pub(in super::super) fn current_preset(s: &dyn PresetOps) -> Option<Preset> {
-    current_preset_inner(s.pickers(), &s.selection().model)
+    current_preset_inner(s.pickers(), &s.picker_selection().model)
 }
 
 #[inline(never)]
 pub(in super::super) fn presets_list(s: &dyn PresetOps) -> Vec<Preset> {
-    let agent = s.selection().agent;
+    let agent = s.picker_selection().agent;
     presets_list_inner(s.pickers(), &agent)
 }
 
 #[inline(never)]
 pub(in super::super) fn valid_presets(s: &dyn PresetOps) -> Vec<ValidPreset<'_>> {
-    let agent = s.selection().agent;
+    let agent = s.picker_selection().agent;
     valid_presets_inner(s.pickers(), &agent)
 }
 
 #[inline(never)]
 pub(in super::super) fn entries(s: &dyn PresetOps) -> Vec<Entry<'_>> {
     let pk = s.pickers();
-    let sel = s.selection();
+    let sel = s.picker_selection();
     let valid = valid_presets_inner(pk, &sel.agent);
     entries_inner(pk, &sel.agent, &sel.model, valid)
 }
@@ -143,6 +143,10 @@ fn prepare_apply_preset(pk: &mut Pickers, preset: &Preset, selected: &mut Select
     m.provider().clone_into(&mut selected.model.provider);
     m.id().clone_into(&mut selected.model.id);
     if pk.target.is_none() {
+    // An embedded (btw) pick is scoped to that composer; it must not rewrite the shared
+    // per-model default variant/speed the routed page's composer reads (`selection.rs` guards these).
+    let embedded = pk.target.is_some();
+    if !embedded {
         pk.prefs.set_speed(&std_key, preset.speed.as_deref());
         pk.prefs.set_variant(&std_key, &variant);
         pk.prefs.picked(&std_key);
@@ -154,7 +158,9 @@ fn prepare_apply_preset(pk: &mut Pickers, preset: &Preset, selected: &mut Select
 
 #[inline(never)]
 pub(in super::super) fn apply_preset(s: &mut dyn PresetOps, preset: &Preset) {
-    let mut selected = s.selection();
+    // Start from the overlay's own selection: an embedded (btw) commit must not clobber its
+    // agent/model with the routed page's pick (`selection()` ignores `target`).
+    let mut selected = s.picker_selection();
     if prepare_apply_preset(s.pickers_mut(), preset, &mut selected) {
         s.commit_selection(selected, Kind::Model);
     }
