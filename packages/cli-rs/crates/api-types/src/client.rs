@@ -1427,6 +1427,12 @@ pub fn permission_reply(input: &PermissionReplyInput) -> Call<()> {
     if let Some(value) = &input.message {
         call.field("message", value);
     }
+    if let Some(value) = &input.action {
+        call.field("action", value);
+    }
+    if let Some(value) = &input.save {
+        call.field("save", value);
+    }
     call
 }
 
@@ -3340,6 +3346,8 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 request_id: field(input, "requestID")?,
                 decision: field(input, "decision")?,
                 message: field(input, "message")?,
+                action: field(input, "action")?,
+                save: field(input, "save")?,
             })
             .cast())
         })()),

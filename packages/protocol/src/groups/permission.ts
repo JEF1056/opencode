@@ -148,6 +148,10 @@ export const makePermissionGroup = <
         payload: Schema.Struct({
           decision: Permission.Reply,
           message: Schema.String.pipe(Schema.optional),
+          // An "always" reply for a request that no longer exists (e.g. after a restart) still persists the grant
+          // from the client's copy of the request.
+          action: Permission.Request.fields.action.pipe(Schema.optional),
+          save: Permission.Request.fields.save,
         }),
         success: HttpApiSchema.NoContent,
         error: [SessionNotFoundError, PermissionNotFoundError],

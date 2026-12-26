@@ -90,6 +90,24 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
       .handle(
         "session.permission.reply",
         Effect.fnUntraced(function* (ctx) {
+          const permission = yield* Permission.Service
+          // A stale "always" (the request's Location restarted before the reply landed) persists the grant from the
+          // client's copy of the request instead of 404ing, so the user is not re-asked after a restart.
+          const staleAlways =
+            ctx.payload.decision === "always" &&
+            (ctx.payload.save?.length ?? 0) > 0 &&
+            !(yield* permission.get(ctx.params.requestID))
+          if (staleAlways) {
+            yield* permission
+              .reply({
+                requestID: ctx.params.requestID,
+                reply: "always",
+                action: ctx.payload.action,
+                save: ctx.payload.save,
+              })
+              .pipe(Effect.catchTag("Permission.NotFoundError", () => missingRequest(ctx.params.requestID)))
+            return HttpApiSchema.NoContent.make()
+          }
           const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
           yield* owned.permission
             .reply({ requestID: ctx.params.requestID, reply: ctx.payload.decision, message: ctx.payload.message })

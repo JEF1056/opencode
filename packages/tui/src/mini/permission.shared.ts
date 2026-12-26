@@ -13,6 +13,8 @@ export type PermissionBodyState = {
   selected: PermissionOption
   message: string
   submitting: boolean
+  action?: string
+  save?: string[]
 }
 
 export type PermissionStep = {
@@ -21,7 +23,7 @@ export type PermissionStep = {
 }
 
 export function createPermissionBodyState(
-  request: Pick<MiniPermissionRequest, "id" | "sessionID">,
+  request: Pick<MiniPermissionRequest, "id" | "sessionID" | "action" | "save">,
 ): PermissionBodyState {
   return {
     requestID: request.id,
@@ -30,6 +32,8 @@ export function createPermissionBodyState(
     selected: "once",
     message: "",
     submitting: false,
+    action: request.action,
+    save: request.save,
   }
 }
 
@@ -77,16 +81,17 @@ export function permissionLabel(option: PermissionOption): string {
 export { permissionAlwaysLines }
 
 function permissionReply(
-  sessionID: string,
-  requestID: string,
+  state: PermissionBodyState,
   decision: PermissionReply["decision"],
   message?: string,
 ): PermissionReply {
   return {
-    sessionID,
-    requestID,
+    sessionID: state.sessionID,
+    requestID: state.requestID,
     decision,
     ...(message && message.trim() ? { message: message.trim() } : {}),
+    // An "always" for a request that vanished (e.g. a restart) still persists from the client's copy.
+    ...(decision === "always" ? { action: state.action, save: state.save } : {}),
   }
 }
 
@@ -142,7 +147,7 @@ export function permissionRun(state: PermissionBodyState, requestID: string, opt
 
     return {
       state,
-      reply: permissionReply(state.sessionID, requestID, "once"),
+      reply: permissionReply(state, "once"),
     }
   }
 
@@ -162,7 +167,7 @@ export function permissionRun(state: PermissionBodyState, requestID: string, opt
 
   return {
     state,
-    reply: permissionReply(state.sessionID, requestID, "always"),
+    reply: permissionReply(state, "always"),
   }
 }
 
@@ -171,7 +176,7 @@ export function permissionReject(state: PermissionBodyState, requestID: string):
     return undefined
   }
 
-  return permissionReply(state.sessionID, requestID, "reject", state.message)
+  return permissionReply(state, "reject", state.message)
 }
 
 export function permissionCancel(state: PermissionBodyState): PermissionBodyState {

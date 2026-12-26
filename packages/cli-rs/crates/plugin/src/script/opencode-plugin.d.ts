@@ -5745,6 +5745,8 @@ declare module "opencode:plugin" {
         requestID: string
         decision: PermissionReply
         message?: string | null
+        action?: string | null
+        save?: string[]
       }) => Promise<void>
       request: {
         list: (input?: {
