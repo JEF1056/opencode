@@ -12,7 +12,7 @@ use opencode_ui::style::UI;
 use rune::{Align, Color, El, KeyPlatform, Spring, TextStyle, Transition, Tx, col, el, icon, row, text};
 
 use super::actions::ops as preset_ops;
-use super::state::{Row, SpeedEvent, SpeedMenu, active_row_in, current_model, current_model_inner, current_preset, integration_of};
+use super::state::{Row, SpeedEvent, SpeedMenu, active_row_in, current_model_inner, current_preset_inner, integration_of};
 use super::{BOLT, CLOCK, Offer, Speed, bolts_of, maker_of, provider_display_name, speed_name};
 use crate::{Kind, PickerHost, Pickers, menu};
 
@@ -170,8 +170,10 @@ pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
 pub(crate) fn trigger_for<S: PickerHost>(s: &S, p: &Pal, sel: &opencode_kit::model::ModelRef, chevron: bool) -> El {
     let open = s.pickers().target.is_none() && s.pickers().open() == Some(Kind::Model);
     let pk = s.pickers();
-    let item = current_model(s).filter(|_| pk.is_model_available(sel));
-    let cur = item.and_then(|_| current_preset(s));
+    // An embedded trigger targets its own selection (`sel`), not the routed session's: while the
+    // menu is closed `target` is None, so `picker_selection()` would fall back to the main pick.
+    let item = current_model_inner(pk, sel).filter(|_| pk.is_model_available(sel));
+    let cur = item.and_then(|_| current_preset_inner(pk, sel));
     let name = pk.model_name(sel);
     let mut current = name.trim().to_owned();
     let mut words = row().key("preset-trigger-words").shrink().min_w(0.0).gap(6.0).center_y();
@@ -306,7 +308,7 @@ mod layer_ops {
     use super::super::state::{Entry, Row};
     use super::super::{Preset, Speed, tune};
     use super::sections;
-    use crate::{PickerHost, menu};
+    use crate::{Kind, PickerHost, menu};
 
     pub(super) struct ListSectionArgs<'a, 'b> {
         pub(super) query: &'a str,
@@ -326,6 +328,7 @@ mod layer_ops {
 
     pub(super) trait LayerOps {
         fn knobs(&self) -> &Knobs;
+        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str>;
         fn number_hints(&self) -> bool;
         fn presets_side(&self) -> Side;
         fn scrim(&self) -> El;
@@ -340,6 +343,7 @@ mod layer_ops {
 
     impl<S: PickerHost> LayerOps for S {
         fn knobs(&self) -> &Knobs { <S as PickerHost>::knobs(self) }
+        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> { <S as PickerHost>::picker_anchor(self, kind) }
         fn number_hints(&self) -> bool { self.picker_number_hints() }
         fn presets_side(&self) -> Side { self.picker_presets_side() }
         fn scrim(&self) -> El {
@@ -396,7 +400,9 @@ fn layer_inner(
     let menu_w = MENU_W.min((win_w - 16.0).max(280.0));
     let scroll_max_h = LIST_MAX_H.min(win_h * 0.5).max(120.0);
 
-    let sel = s.selection();
+    // Key the memo on the overlay's own selection (the embedded target's when set), so a btw
+    // thread's pick invalidates its menu without touching the routed page's.
+    let sel = s.picker_selection();
     let inputs = (
         host_type,
         (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
@@ -484,7 +490,10 @@ fn layer_inner(
     // its default flip (`preset-menu.tsx:297`), which is plainly a bug here: on a new session
     // the short Favorites list fits above the composer and a search's longer one doesn't, so
     // the menu jumped over its trigger between two keystrokes.
-    let anchored = pop::place_pinned(ops.knobs(), surface, Kind::Model.key(), ops.presets_side(), Align::Start, 6.0)
+    // Anchor to the trigger that opened it: an embedded composer's picker pins above its own
+    // button (`picker_anchor` -> "model-<scope>"), not the routed page's `"model"` trigger.
+    let anchor = ops.picker_anchor(Kind::Model);
+    let anchored = pop::place_pinned(ops.knobs(), surface, anchor.as_ref(), ops.presets_side(), Align::Start, 6.0)
         .anchored_in("picker-presets-dismiss");
     let mut out = vec![scrim, anchored];
 

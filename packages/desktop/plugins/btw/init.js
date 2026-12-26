@@ -19,6 +19,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const System = ctx.GetService("System");
     const Toast = ctx.GetService("Toast");
     const Store = ctx.GetService("Store");
+    const Composer = ctx.GetService("Composer");
     const chats = Store.SessionValue("chats", { chats: [] });
     const state = machine.new();
     // Window-half redraw signal: bumps only this plugin half's epoch without invalidating unrelated plugins.
@@ -139,17 +140,20 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
-    // The routed session's agent and model, as the app has them.
+    // The routed session's agent and the main thread's picker model, so /btw starts on the
+    // model the user has picked, not the session's durable model (which only updates on send).
     /** @returns {[Session | null, string | null | undefined, object | null]} */
     function routed() {
         const s = Sessions.Routed();
         if (s == null || s.id === "") {
             return [null, null, null];
         }
-        const model =
-            s.modelId && s.modelId !== ""
-                ? { providerID: s.providerId || "", id: s.modelId, variant: s.variant }
-                : null;
+        const picked = Composer.Model();
+        const model = picked
+            ? { providerID: picked.providerId, id: picked.modelId, ...(picked.variant ? { variant: picked.variant } : {}) }
+            : s.modelId && s.modelId !== ""
+              ? { providerID: s.providerId || "", id: s.modelId, variant: s.variant }
+              : null;
         return [s, s.agent, model];
     }
 

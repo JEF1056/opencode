@@ -21,7 +21,6 @@ use crate::{Effort, Kind, PickerHost, Pickers, Selection, menu};
 pub(in super::super) trait PresetOps: 'static {
     fn pickers(&self) -> &Pickers;
     fn pickers_mut(&mut self) -> &mut Pickers;
-    fn selection(&self) -> Selection;
     fn picker_selection(&self) -> Selection;
     fn commit_selection(&mut self, selected: Selection, kind: Kind);
     fn close_picker_with(&mut self, reason: menu::CloseReason, tx: &mut Tx);
@@ -38,10 +37,6 @@ impl<S: PickerHost> PresetOps for S {
 
     fn pickers_mut(&mut self) -> &mut Pickers {
         <S as PickerHost>::pickers_mut(self)
-    }
-
-    fn selection(&self) -> Selection {
-        <S as PickerHost>::selection(self)
     }
 
     fn picker_selection(&self) -> Selection {
@@ -147,17 +142,24 @@ fn prepare_apply_preset(pk: &mut Pickers, preset: &Preset, selected: &mut Select
         .to_owned();
     m.provider().clone_into(&mut selected.model.provider);
     m.id().clone_into(&mut selected.model.id);
-    pk.prefs.set_speed(&std_key, preset.speed.as_deref());
-    pk.prefs.set_variant(&std_key, &variant);
+    // An embedded (btw) pick is scoped to that composer; it must not rewrite the shared
+    // per-model default variant/speed the routed page's composer reads (`selection.rs` guards these).
+    let embedded = pk.target.is_some();
+    if !embedded {
+        pk.prefs.set_speed(&std_key, preset.speed.as_deref());
+        pk.prefs.set_variant(&std_key, &variant);
+        pk.prefs.picked(&std_key);
+    }
     selected.model.variant = variant;
     selected.effort = Effort::Chosen;
-    pk.prefs.picked(&std_key);
     true
 }
 
 #[inline(never)]
 pub(in super::super) fn apply_preset(s: &mut dyn PresetOps, preset: &Preset) {
-    let mut selected = s.selection();
+    // Start from the overlay's own selection: an embedded (btw) commit must not clobber its
+    // agent/model with the routed page's pick (`selection()` ignores `target`).
+    let mut selected = s.picker_selection();
     if prepare_apply_preset(s.pickers_mut(), preset, &mut selected) {
         s.commit_selection(selected, Kind::Model);
     }
