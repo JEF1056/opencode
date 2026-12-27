@@ -142,11 +142,9 @@ fn prepare_apply_preset(pk: &mut Pickers, preset: &Preset, selected: &mut Select
         .to_owned();
     m.provider().clone_into(&mut selected.model.provider);
     m.id().clone_into(&mut selected.model.id);
-    if pk.target.is_none() {
     // An embedded (btw) pick is scoped to that composer; it must not rewrite the shared
     // per-model default variant/speed the routed page's composer reads (`selection.rs` guards these).
-    let embedded = pk.target.is_some();
-    if !embedded {
+    if pk.target.is_none() {
         pk.prefs.set_speed(&std_key, preset.speed.as_deref());
         pk.prefs.set_variant(&std_key, &variant);
         pk.prefs.picked(&std_key);

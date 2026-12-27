@@ -256,7 +256,7 @@ mod layer_ops {
     use super::super::state::{Entry, Row};
     use super::super::{Preset, Speed, tune};
     use super::sections;
-    use crate::{Kind, PickerHost, menu};
+    use crate::{PickerHost, menu};
 
     pub(super) struct ListSectionArgs<'a, 'b> {
         pub(super) query: &'a str,
@@ -276,7 +276,6 @@ mod layer_ops {
 
     pub(super) trait LayerOps {
         fn knobs(&self) -> &Knobs;
-        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str>;
         fn number_hints(&self) -> bool;
         fn presets_side(&self) -> Side;
         fn anchor(&self) -> std::borrow::Cow<'static, str>;
@@ -292,7 +291,6 @@ mod layer_ops {
 
     impl<S: PickerHost> LayerOps for S {
         fn knobs(&self) -> &Knobs { <S as PickerHost>::knobs(self) }
-        fn picker_anchor(&self, kind: Kind) -> std::borrow::Cow<'static, str> { <S as PickerHost>::picker_anchor(self, kind) }
         fn number_hints(&self) -> bool { self.picker_number_hints() }
         fn presets_side(&self) -> Side { self.picker_presets_side() }
         fn anchor(&self) -> std::borrow::Cow<'static, str> { self.picker_anchor(crate::Kind::Model) }
@@ -441,10 +439,7 @@ fn layer_inner(
     // its default flip (`preset-menu.tsx:297`), which is plainly a bug here: on a new session
     // the short Favorites list fits above the composer and a search's longer one doesn't, so
     // the menu jumped over its trigger between two keystrokes.
-    // Anchor to the trigger that opened it: an embedded composer's picker pins above its own
-    // button (`picker_anchor` -> "model-<scope>"), not the routed page's `"model"` trigger.
-    let anchor = ops.picker_anchor(Kind::Model);
-    let anchored = pop::place_pinned(ops.knobs(), surface, anchor.as_ref(), ops.presets_side(), Align::Start, 6.0)
+    let anchored = pop::place_pinned(ops.knobs(), surface, &ops.anchor(), ops.presets_side(), Align::Start, 6.0)
         .anchored_in("picker-presets-dismiss");
     let mut out = vec![scrim, anchored];
 

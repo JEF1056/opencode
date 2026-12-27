@@ -254,8 +254,11 @@ impl App {
     }
 
     fn parent_here<'a>(&'a self, cur: &str) -> Option<&'a str> {
+        // A /btw side thread carries its main session in `fork_source`, not `parent`; resolve it so
+        // `root_of`/`pending_for` treat the side thread as part of the main session's family (its
+        // handoff permission must show on and be answerable from the main session's dock).
         match self.session_untracked(cur) {
-            Some(info) => info.parent.as_deref(),
+            Some(info) => info.parent.as_deref().or_else(|| info.fork_source()),
             None => crate::session_state::known_parent_here(self, cur),
         }
         .filter(|p| !p.is_empty() && *p != cur)

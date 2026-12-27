@@ -739,7 +739,7 @@ pub fn home_pane(app: &App, plugin: &str) -> Option<SessionPane> {
 pub use crate::plugin_host::runtime::boot::{has_more_mobile_views, wake_narrow_tab_panels};
 
 /// Wakes queued or dormant plugins declaring a mobile (`PanelSpec.mobile`) view when the More
-/// drawer opens (never adopting non-mobile panel plugins such as `btw`, `debug`, or `sources`).
+/// drawer opens (never adopting non-mobile panel plugins such as `debug` or `sources`).
 pub fn wake_mobile_panels(app: &mut App) -> bool {
     crate::plugin_host::runtime::boot::doze_owed(app);
     let adopted = crate::plugin_host::runtime::boot::adopt_later_mobile_panels(app);

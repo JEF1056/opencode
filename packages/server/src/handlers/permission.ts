@@ -83,36 +83,46 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
       .handle(
         "session.permission.get",
         Effect.fnUntraced(function* (ctx) {
-          const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
-          return { data: owned.request }
+          // Resolve the request in the session's Location, not the request's (`x-opencode-directory` may be
+          // absent, falling back to the server's cwd), so a reply or get for a side thread finds its request.
+          const session = yield* sessionInfo(sessions, ctx.params.sessionID)
+          return yield* Effect.gen(function* () {
+            const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
+            return { data: owned.request }
+          }).pipe(instances.provide(session), locationErrors)
         }),
       )
       .handle(
         "session.permission.reply",
         Effect.fnUntraced(function* (ctx) {
-          const permission = yield* Permission.Service
-          // A stale "always" (the request's Location restarted before the reply landed) persists the grant from the
-          // client's copy of the request instead of 404ing, so the user is not re-asked after a restart.
-          const staleAlways =
-            ctx.payload.decision === "always" &&
-            (ctx.payload.save?.length ?? 0) > 0 &&
-            !(yield* permission.get(ctx.params.requestID))
-          if (staleAlways) {
-            yield* permission
-              .reply({
-                requestID: ctx.params.requestID,
-                reply: "always",
-                action: ctx.payload.action,
-                save: ctx.payload.save,
-              })
+          // Resolve the request in the session's Location, not the request's (`x-opencode-directory` may be
+          // absent, falling back to the server's cwd), so a reply for a side thread finds its request.
+          const session = yield* sessionInfo(sessions, ctx.params.sessionID)
+          return yield* Effect.gen(function* () {
+            const permission = yield* Permission.Service
+            // A stale "always" (the request's Location restarted before the reply landed) persists the grant from the
+            // client's copy of the request instead of 404ing, so the user is not re-asked after a restart.
+            const staleAlways =
+              ctx.payload.decision === "always" &&
+              (ctx.payload.save?.length ?? 0) > 0 &&
+              !(yield* permission.get(ctx.params.requestID))
+            if (staleAlways) {
+              yield* permission
+                .reply({
+                  requestID: ctx.params.requestID,
+                  reply: "always",
+                  action: ctx.payload.action,
+                  save: ctx.payload.save,
+                })
+                .pipe(Effect.catchTag("Permission.NotFoundError", () => missingRequest(ctx.params.requestID)))
+              return HttpApiSchema.NoContent.make()
+            }
+            const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
+            yield* owned.permission
+              .reply({ requestID: ctx.params.requestID, reply: ctx.payload.decision, message: ctx.payload.message })
               .pipe(Effect.catchTag("Permission.NotFoundError", () => missingRequest(ctx.params.requestID)))
             return HttpApiSchema.NoContent.make()
-          }
-          const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
-          yield* owned.permission
-            .reply({ requestID: ctx.params.requestID, reply: ctx.payload.decision, message: ctx.payload.message })
-            .pipe(Effect.catchTag("Permission.NotFoundError", () => missingRequest(ctx.params.requestID)))
-          return HttpApiSchema.NoContent.make()
+          }).pipe(instances.provide(session), locationErrors)
         }),
       )
       .handle(
