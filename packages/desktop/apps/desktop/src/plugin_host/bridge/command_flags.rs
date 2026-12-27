@@ -24,7 +24,6 @@ pub fn section(s: opencode_plugin_spec::CommandSection) -> Section {
 enum NativeFlag {
     AlwaysFalse,
     AlwaysTrue,
-    NotNarrow,
     NotMemoryLogActive,
     RoutedSessionInProject,
     ComposerOrLive,
@@ -53,8 +52,8 @@ fn lookup(plugin_id: &str, key: &str, flag: &str) -> Option<NativeFlag> {
                 | "browser.inspect",
             "enabled",
         ) => Some(NativeFlag::AlwaysFalse),
-        // `plugins/btw/init.js`: `enabled: () => !Layout.Narrow()`.
-        ("btw", "btw.ask", "enabled") => Some(NativeFlag::NotNarrow),
+        // `plugins/btw/init.js` offers `/btw` in narrow windows too (its panel has a mobile tab).
+        ("btw", "btw.ask", "enabled") => Some(NativeFlag::AlwaysTrue),
         // `plugins/debug/init.js`: `const [visible, closable] = barView(); return closable || !visible;`
         // simplifies to `!pinned` (`!memory_log_active()`).
         ("debug", "debug.toggle", "enabled") => Some(NativeFlag::NotMemoryLogActive),
@@ -154,7 +153,6 @@ fn eval_native(app: &App, flag: NativeFlag) -> bool {
     match flag {
         NativeFlag::AlwaysFalse => false,
         NativeFlag::AlwaysTrue => true,
-        NativeFlag::NotNarrow => !app.narrow(),
         NativeFlag::NotMemoryLogActive => !crate::plugin_host::services::diag::memory_log_active(),
         NativeFlag::RoutedSessionInProject => app.active_session_id().is_some_and(|sid| session_in_project(app, sid)),
         NativeFlag::ComposerOrLive => app.has_composer() || app.live(),

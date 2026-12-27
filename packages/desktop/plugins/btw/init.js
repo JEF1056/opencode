@@ -232,9 +232,7 @@ module.exports = plugin.defineWindow((ctx) => {
         section: "session",
         slash: { name: "btw", arguments: true },
         hidden: true,
-        // Offered only while a session is open in a desktop-width window.
         requiresSession: true,
-        enabled: () => !Layout.Narrow(),
         run: async (input) => {
             const [session, agent, model] = routed();
             if (!session) return;
@@ -277,6 +275,8 @@ module.exports = plugin.defineWindow((ctx) => {
         title: I18n.T("tab.title"),
         icon: "comment",
         transient: true,
+        // A narrow window's switcher tab, beside the conversation (`kind: "tab"`).
+        mobile: { title: I18n.T("tab.title"), order: 20, kind: "tab", icon: "comment" },
         list: (session, open) => {
             const stored = saved(session);
             const tabs = [];
