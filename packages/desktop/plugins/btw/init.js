@@ -11,6 +11,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Tabs = ctx.GetService("Tabs");
     const Server = ctx.GetService("Server");
     const Layout = ctx.GetService("Layout");
+    const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Toast = ctx.GetService("Toast");
     const Store = ctx.GetService("Store");
